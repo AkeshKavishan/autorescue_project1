@@ -1,0 +1,27 @@
+# Normalise line endings in the repository; Git picks the right ones for your checkout.
+* text=auto
+
+# Files executed inside Linux containers or by Unix shells must keep LF endings,
+# otherwise they fail with errors like "bad interpreter" or "\r: command not found".
+*.sh   text eol=lf
+mvnw   text eol=lf
+*.sql  text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+
+# Windows scripts keep CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never touch.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+*.pdf  binary
+*.jar  binary
+*.ttf  binary
+*.otf  binary

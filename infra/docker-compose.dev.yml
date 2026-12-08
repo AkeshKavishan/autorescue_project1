@@ -1,0 +1,68 @@
+# AutoRescue — LOCAL DEVELOPMENT services only. Never use this file in production.
+#
+# Run from the infra/ folder:
+#   docker compose -f docker-compose.dev.yml up -d                     -> database only
+#   docker compose -f docker-compose.dev.yml --profile tools up -d     -> database + pgAdmin web UI
+#
+# Values like ${POSTGRES_PASSWORD} come from infra/.env (copy .env.example to .env first).
+# .env is git-ignored, so local passwords never reach GitHub.
+
+name: autorescue
+
+services:
+  db:
+    # PostgreSQL 17 with PostGIS 3.5 preinstalled.
+    # The version is pinned so every machine (and later CI) runs the same database.
+    image: postgis/postgis:17-3.5
+    container_name: autorescue-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-autorescue}
+      # ":?" makes Compose stop with a clear error if the variable is missing from .env
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in infra/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
+      # Store and display timestamps in UTC; the apps convert to local time.
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # Bound to 127.0.0.1 so the database is reachable only from this computer,
+      # not from other devices on your Wi-Fi network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Named volume: data survives "docker compose down" and container restarts.
+      - autorescue-db-data:/var/lib/postgresql/data
+      # One extra init script, mounted as a single FILE. Mounting a whole folder here
+      # would hide the image's own PostGIS init script (10_postgis.sh).
+      # Init scripts run only the FIRST time, when the data volume is empty.
+      - ./db/init/20-autorescue-extensions.sql:/docker-entrypoint-initdb.d/20-autorescue-extensions.sql:ro
+    healthcheck:
+      # "$$" escapes "$" so the variables are expanded inside the container.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  pgadmin:
+    # Optional browser-based database GUI. Starts only with "--profile tools".
+    # Skip it if you installed pgAdmin or DBeaver on Windows instead.
+    image: dpage/pgadmin4:latest
+    container_name: autorescue-pgadmin
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-change-me-local-only}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - autorescue-pgadmin-data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  autorescue-db-data:
+  autorescue-pgadmin-data:

@@ -1,0 +1,110 @@
+# =====================================================================
+# AutoRescue — root .gitignore (backend: Java/Maven, mobile: Flutter)
+# Rule of thumb: commit source and config TEMPLATES; never commit
+# build output, IDE state, local secrets or signing keys.
+# =====================================================================
+
+# ---------- Secrets & environment (NEVER commit) ----------
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+# Android release signing config (created in M11)
+key.properties
+# Firebase config files (added in M10). Kept out of Git by default;
+# they are not passwords, but there is no need to publish them.
+google-services.json
+GoogleService-Info.plist
+# Service-account credentials of any kind
+*service-account*.json
+*-credentials.json
+
+# ---------- Operating system ----------
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---------- IDEs & editors ----------
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+*.swp
+*~
+
+# ---------- Logs & temporary files ----------
+*.log
+logs/
+tmp/
+*.tmp
+
+# ---------- Backend: Java / Maven ----------
+backend/target/
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+hs_err_pid*
+replay_pid*
+# Local uploaded files during development (verification documents etc.)
+backend/storage/
+backend/uploads/
+# Local-only Spring profile overrides
+backend/src/main/resources/application-local.yml
+backend/src/main/resources/application-local.properties
+
+# ---------- Mobile: Flutter / Dart ----------
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+mobile/build/
+build/
+coverage/
+*.g.dart.bak
+# Generated localization output is rebuilt on every run
+mobile/.dart_tool/
+
+# ---------- Mobile: Android (inside the Flutter project) ----------
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/captures/
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+mobile/android/gradlew
+mobile/android/gradlew.bat
+mobile/android/gradle/wrapper/gradle-wrapper.jar
+*.apk
+*.aab
+
+# ---------- Mobile: iOS (for later) ----------
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/Runner.xcworkspace/xcuserdata/
+xcuserdata/
+
+# ---------- Admin / future web frontend ----------
+node_modules/
+dist/
+
+# ---------- Docker ----------
+# Database data lives in a named Docker volume, not in the repo.
+# If you ever switch to a bind mount, keep it ignored:
+infra/data/
