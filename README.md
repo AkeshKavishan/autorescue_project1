@@ -2,7 +2,8 @@
 
 **Vehicle assistance and garage discovery platform.** AutoRescue helps vehicle owners in Sri Lanka find verified garages, mobile mechanics and roadside assistance providers that can actually help with **their vehicle** and **their problem**, near **where they are**.
 
-> **Status:** Milestone **M0 — environment setup**. No application code yet.
+> **Status:** **M0 complete** (2026-12-08): Java 21, Git, Docker and PostgreSQL 17 + PostGIS 3.5 verified locally. **Next: M1 — design documentation.** No application code yet.
+> The Flutter/Android toolchain is set up at the start of M8 (decision D9 in the plan).
 > Full plan, architecture, database design and API design: [`docs/00-project-plan.md`](docs/00-project-plan.md)
 
 ---
@@ -60,8 +61,8 @@ Install each tool and accept the defaults unless noted.
 | [JDK 21 — Eclipse Temurin](https://adoptium.net/) | Choose **21 (LTS)**, Windows x64 `.msi`. Enable **"Set JAVA_HOME variable"** and **"Add to PATH"** |
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Choose the **WSL 2** backend when asked. Restart if prompted. Start Docker Desktop and wait until it says *Engine running* |
 | [IntelliJ IDEA](https://www.jetbrains.com/idea/download/) | Community Edition is enough |
-| [Android Studio](https://developer.android.com/studio) | Then open **Settings → Languages & Frameworks → Android SDK → SDK Tools** and tick **Android SDK Command-line Tools** |
-| [Flutter SDK](https://docs.flutter.dev/get-started/install/windows/mobile) | Extract to **`D:\dev\flutter`** (no spaces in the path). Add `D:\dev\flutter\bin` to your user **PATH** |
+| [Android Studio](https://developer.android.com/studio) | *Needed from M8.* Then open **Settings → Languages & Frameworks → Android SDK → SDK Tools** and tick **Android SDK Command-line Tools** |
+| [Flutter SDK](https://docs.flutter.dev/get-started/install/windows/mobile) | *Needed from M8.* Extract to **`D:\dev\flutter`** (no spaces in the path). Add `D:\dev\flutter\bin` to your user **PATH** |
 | pgAdmin 4 or DBeaver *(optional)* | A database GUI. Alternatively use the pgAdmin container (Step 7) |
 
 Close and reopen PowerShell after installing, so PATH changes take effect.
@@ -84,7 +85,7 @@ Then set up Flutter for Android:
 > flutter doctor
 ```
 
-✅ **Check:** `flutter doctor` shows ✓ for **Flutter** and **Android toolchain**. Warnings about Visual Studio, Chrome or Xcode can be ignored, because we are building for Android only.
+✅ **Check (from M8):** `flutter doctor` shows ✓ for **Flutter** and **Android toolchain**. Warnings about Visual Studio, Chrome or Xcode can be ignored, because we are building for Android only.
 
 ### Step 3 — Put the repository in place
 
@@ -223,13 +224,15 @@ On GitHub, create a **new private repository** named `autorescue`. **Don't** add
 
 ### 🎉 M0 done when
 
-- [ ] Task Manager shows virtualization enabled
-- [ ] `java -version` shows 21
-- [ ] `docker run --rm hello-world` works
-- [ ] `flutter doctor` has ✓ for Flutter and Android toolchain
-- [ ] `autorescue-db` is `(healthy)`
-- [ ] PostGIS version query works, and the Colombo→Kandy check shows 95.2
-- [ ] First commit pushed to a private GitHub repo, with **no `.env` file in it**
+- [x] Task Manager shows virtualization enabled
+- [x] `java -version` shows 21
+- [x] Docker Desktop engine running (`docker version` shows Client and Server)
+- [x] `autorescue-db` is `(healthy)`
+- [x] PostGIS version query works, and the Colombo→Kandy check shows 95.2
+- [x] Data survives `docker compose down` + `up -d`
+- [x] First commit created locally, with **no `.env` file in it**
+- [ ] First commit pushed to a private GitHub repo
+- [ ] *(Moved to the start of M8)* `flutter doctor` has ✓ for Flutter and Android toolchain
 
 ---
 
@@ -279,8 +282,8 @@ Run these from `D:\dev\autorescue\infra`.
 
 | Milestone | Status |
 |---|---|
-| M0 Environment & repository | 🔄 In progress |
-| M1 Design docs (SRS, schema, OpenAPI, state machines, wireframes) | ⏳ |
+| M0 Environment & repository | ✅ Done 2026-12-08 (GitHub push pending) |
+| M1 Design docs (SRS, schema, OpenAPI, state machines, wireframes) | 🔄 In progress |
 | M2 Backend foundation (Spring Boot, Flyway, CI) | ⏳ |
 | M3 Auth & users | ⏳ |
 | M4 Catalog & vehicles | ⏳ |

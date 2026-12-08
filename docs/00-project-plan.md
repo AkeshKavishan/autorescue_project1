@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v0.3 | 2026-12-08 | M0 verified (Java 21.0.13, Git 2.56.1, Docker Desktop 4.102 / Compose v5.8, PostgreSQL 17 + PostGIS 3.5.2, persistence tested). D9: Flutter/Android toolchain setup moved to the start of M8 |
 | v0.2 | 2026-12-08 | D1–D8 confirmed: sequential provider attempts (2-min configurable timeout, auto-fallback), request-level EXPIRED vs attempt-level TIMED_OUT, `assistance_request_attempts` table, Maven + Java 21, Thymeleaf admin, API summary added |
 
 ---
@@ -682,7 +683,7 @@ Rough estimates assume about 15–20 hours per week. They are planning guesses, 
 | **M5** | Providers | Provider profile, services, compatibility, hours, availability, document upload | M4 | 2 wks |
 | **M6** | Discovery API | PostGIS nearby search, filters, ranking, provider details | M5 | 1.5 wks |
 | **M7** | Admin web (MVP-A) | Thymeleaf login, provider verification, suspend user/provider, audit log | M5 | 1 wk |
-| **M8** | Flutter app — MVP-A | Theme and widgets, auth, vehicles, discovery list and map, provider details, provider screens | M3–M6 (can start UI shells after M1) | 4 wks |
+| **M8** | Flutter app — MVP-A | **Mobile toolchain setup first** (Flutter SDK, Android Studio, SDK, emulator, `flutter doctor`), then theme and widgets, auth, vehicles, discovery list and map, provider details, provider screens | M3–M6 (can start UI shells after M1) | 4 wks |
 | ✅ | **MVP-A internal demo** | Working discovery app on your phone | M6–M8 | — |
 | **M9** | Assistance requests | Request + attempt state machines, `assistance_request_attempts`, scheduler (attempt timeout 2 min, auto-fallback, request expiry), accept/reject race tests, timeline API, Flutter flows for both roles (offer countdown, "contacting provider 2 of 5") | MVP-A | 3–4 wks |
 | **M10** | Notifications & reviews | FCM, device tokens, notifications inbox, polling, reviews and rating aggregates | M9 | 1.5 wks |
@@ -802,9 +803,11 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 3. Copy `infra/.env.example` to `infra/.env` and set local passwords.
 4. `docker compose -f docker-compose.dev.yml up -d` in `infra/`, then verify PostGIS and run the Colombo→Kandy distance check.
 
-**M0 is done when:** `flutter doctor` has no critical Android errors, `docker run --rm hello-world` works, the `db` container is `healthy`, `SELECT postgis_full_version();` returns a version, the distance check returns 95.2 km, and the first commit is on GitHub.
+**Result (2026-12-08): ✅ complete.** Only the GitHub push is outstanding. Verified: Java 21.0.13 with permanent `JAVA_HOME`; Git 2.56.1; Docker Desktop 4.102.0; `autorescue-db` healthy; `postgis 3.5.2` and `citext 1.6`; Colombo→Kandy = 95.2 km; port 5432 reachable from Windows; a test row survived `down`/`up`; first local commit `7a913f8` with `infra/.env` ignored.
 
-**Next:** M1, the design docs (SRS-lite, final SQL schema, OpenAPI draft, state machines, wireframes).
+**Original done-criteria:** `docker run --rm hello-world` works, the `db` container is `healthy`, `SELECT postgis_full_version();` returns a version, the distance check returns 95.2 km, and the first commit is on GitHub.
+
+**Next:** M1, the design docs (SRS, use cases, activity and sequence diagrams, architecture, database, OpenAPI, state machines, screen designs, task backlog).
 
 ---
 
@@ -820,3 +823,4 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 | D6 | MVP split | MVP-A (discovery) is built and tested before MVP-B (assistance) |
 | D7 | Backend build | Java 21 + Spring Boot + **Maven** (wrapper) |
 | D8 | Request status | `EXPIRED` = overall request expiry passed without acceptance. A single provider not responding = attempt `TIMED_OUT`. Full request and attempt history is kept |
+| D9 | Mobile toolchain timing | Flutter SDK, Android Studio, Android SDK and emulator are installed at the start of M8, not in M0, because M1–M7 don't need them (added 2026-12-08) |
