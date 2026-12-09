@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/07-dev-backlog.md` |
-| **Version** | 1.6 (1.1 approved at M1 sign-off; 1.2 D10 + M2-BE-01; 1.3 M2-BE-02; 1.4 M2-BE-03; 1.5 M2-DB-01; 1.6 M2-DB-02 batch A) |
+| **Version** | 1.7 (1.1 approved at M1 sign-off; 1.2 D10 + M2-BE-01; 1.3 M2-BE-02; 1.4 M2-BE-03; 1.5 M2-DB-01; 1.6 M2-DB-02 batch A; 1.7 M2-DB-02 complete) |
 | **Date** | 2026-12-09 |
 | **Built from** | Plan v0.9 §7 · SRS v1.0.5 · architecture v1.4 · database v1.2 · API v1.2 · state machines v1.0 · UI v1.0 · emergency-journey test v1.0 |
 
@@ -22,7 +22,8 @@ Areas: BE backend · DB database · AU auth · CAT catalogue · VEH vehicles · 
 | M2-BE-02 | ✅ Done 2026-12-09 | ArchUnit 1.5.1 (test scope only). Owner's PC: `mvnw verify` BUILD SUCCESS, **15 tests, 0 failures, 0 errors, 0 skipped**: `ArchitectureTest` 4 (real code), `ArchitectureRulesSelfTest` 7 (clean example passes; all 6 planted violations caught). Review then added 2 guard checks against an empty import (16 tests; re-run before commit). Not in the JAR |
 | M2-BE-03 | ✅ Done 2026-12-09 | Owner's PC: `mvnw verify` BUILD SUCCESS, **67 tests, 0 failures, 0 errors, 0 skipped**: `ErrorCodeTest` 35 (the 31 codes equal `openapi.yaml` in order; one check per code for status, title and type; 409/422 rule), `ApiExceptionHandlerTest` 16 (approved problem shape, extras, Retry-After, validation incl. Spring 7.1 method validation, malformed, 404, no-leak 500), plus the 16 earlier tests. Added `spring-boot-starter-validation` (approved). First build failed on a method that does not exist in Spring 7.1.0; fixed after checking the real 7.1.0 API |
 | M2-DB-01 | ✅ Done 2026-12-09 | Owner's PC: `mvnw verify` BUILD SUCCESS, **76 tests, 0 failures, 0 errors, 0 skipped** (67 earlier + 9 new): `FlywayMigrationTest` 6 (V1 and V2 applied; 26 tables; GiST index; exactly LK 119, 1990, 110; no support contacts; temporary database only), `SchemaMatchesApprovedDraftTest` 3 (starts empty; Flyway database equals the draft, **0 differences**; planted difference detected). Temporary `postgis/postgis:17-3.5` containers only; local `autorescue-db` checked unchanged before and after. Migration plan: database v1.3 §10 |
-| M2-DB-02 | 🔄 In progress: batch A ✅ 2026-12-10, batch B (tests 15, 17–37, nearby search) next, then batch C (38–47) | Batch A, owner's PC: `mvnw verify` BUILD SUCCESS, **108 tests, 0 failures, 0 errors, 0 skipped** (76 + 32): M1 tests DB-01…14, 16, 19, all 9 UI-7 checks, DB-12a, schema-wide guard (GUARD-01/02), 4 self-checks of the test machinery. Each test runs in its own copy of the migrated database (temporary `postgis/postgis:17-3.5`); every refusal is checked by exact constraint or trigger reason. **Defect found and fixed:** `provider_verification_documents.doc_type` was `varchar(20)`, too short for the allowed `BUSINESS_REGISTRATION` (21): Flyway **V3** widens it to `varchar(30)` (owner-approved; V1/V2 unchanged; draft and database doc v1.4 updated; schema still equals the draft, 0 differences) |
+| M2-DB-02 | ✅ Done 2026-12-10 (CI run confirmed in M2-OPS-01) | Owner's PC, `mvnw verify` with the project's Maven Wrapper (also run from IntelliJ and VS Code): BUILD SUCCESS, **142 tests, 0 failures, 0 errors, 0 skipped** (76 before M2-DB-02 + 66 new). All M1 database tests 1–47 and the 9 UI-7 checks automated in `db/rules/` (batch A: 1–14, 16, 19, UI-7; batch B: 15, 17–37, spatial index; batch C: 38–47), plus DB-12a, DB-45a, a schema-wide CHECK-length guard and self-checks of the test machinery. Isolated database copy per test (temporary `postgis/postgis:17-3.5`), exact constraint/trigger checks, real two-session races verified via `pg_stat_activity`. **Defect found and fixed:** `doc_type varchar(20)` too short for `BUSINESS_REGISTRATION` → Flyway **V3** (owner-approved; V1/V2 unchanged; schema still equals the draft, 0 differences). Local `autorescue-db` never used. Details: database v1.5 §9 |
+| M2-BE-04 | ⏳ Next | |
 
 ## Definition of Done (every task)
 
@@ -68,12 +69,12 @@ Google's closed-testing period in M12 adds calendar time that isn't work time.
 | M2-BE-01 | P1 | ✅ **Done 2026-12-09.** Create Spring Boot **4.2** project (Java 21, Maven Wrapper; D10), package-by-feature skeleton for the **11 feature modules + `common`** | — | 4 | ADR-01, arch §4 | `./mvnw verify` green; module folders match arch §4 (`ModuleStructureTest`) |
 | M2-BE-02 | P1 | ✅ **Done 2026-12-09.** ArchUnit rules: module boundaries (§4.1 rules 1–4 and the diagram's arrows), no cycles, layer direction as in arch §4.2 (api/web → application → domain; infra used only by application; infra uses domain), no Spring web code in domain | M2-BE-01 | 4 | arch §4.1, §4.2 | ArchUnit test fails on a planted violation, passes on clean code (`ArchitectureRulesSelfTest`) |
 | M2-DB-01 | P1 | ✅ **Done 2026-12-09.** Flyway V1 from `03-database-schema-draft.sql` v1.2 (26 tables, triggers, views, seeds incl. LK emergency numbers) | M2-BE-01 | 6 | DB v1.2 | Migration runs on empty PostGIS 17-3.5; schema diff vs draft = 0 |
-| M2-DB-02 | P1 | Port the 47 + UI-7 database tests to JUnit + Testcontainers (postgis/postgis:17-3.5) | M2-DB-01 | 10 | DB §9, SM §9.2 | All DB tests pass in CI; capacity, retention, anonymisation and emergency-not-empty triggers covered |
+| M2-DB-02 | P1 | ✅ **Done 2026-12-10** (passing locally; CI run confirmed in M2-OPS-01). Port the 47 + UI-7 database tests to JUnit + Testcontainers (postgis/postgis:17-3.5) | M2-DB-01 | 10 | DB §9, SM §9.2 | All DB tests pass in CI; capacity, retention, anonymisation and emergency-not-empty triggers covered |
 | M2-BE-03 | P1 | ✅ **Done 2026-12-09.** RFC 9457 `ProblemDetail` handler with `code`; the 31 error codes as an enum + mapping table (`common.error`: `ErrorCode`, `ApiException`, `ApiExceptionHandler`) | M2-BE-01 | 4 | API §5 | Unit test per code; unknown exceptions → 500 without stack trace |
 | M2-BE-04 | P1 | springdoc OpenAPI: serve the contract; contract test that the running API matches `openapi.yaml` v1.2 | M2-BE-01 | 5 | API-1…7 | Diff test in CI; Swagger UI only in dev profile |
 | M2-BE-05 | P1 | Config: profiles (dev/test/prod), `.env` loading, secrets never in git; health `/actuator/health` | M2-BE-01 | 3 | NFR-SEC-05 | Health returns UP with DB check; no secret in repo (gitleaks scan) |
 | M2-BE-06 | P1 | Transactional outbox table + 5 s dispatcher skeleton (no channels yet) | M2-DB-01 | 6 | ADR outbox, SD-09 | Message written in same tx; dispatcher retries; test with rollback writes nothing |
-| M2-OPS-01 | P1 | GitHub Actions CI: build, unit + Testcontainers tests, ArchUnit, OpenAPI lint (redocly), gitleaks | M2-DB-02 | 5 | NFR-MAINT-01 | CI green on main; badge in README |
+| M2-OPS-01 | P1 | GitHub Actions CI: build, unit + Testcontainers tests, ArchUnit, OpenAPI lint (redocly), gitleaks | M2-DB-02 | 5 | NFR-MAINT-01 | CI green on main, **including the M2-DB-02 database tests (Testcontainers) running in CI**; badge in README |
 | M2-DOC-01 | P1 | README: how to run backend locally (Docker Compose + mvnw); update plan and BACKLOG | M2-OPS-01 | 2 | — | A fresh clone runs in ≤ 10 commands |
 
 ## M3 — Auth and users
@@ -172,7 +173,7 @@ Google's closed-testing period in M12 adds calendar time that isn't work time.
 | M9-REQ-03 | P1 | Offer-next routine + eligibility (capacity, approved, accepting, radius) | M9-REQ-01 | 10 | SM §5, D1, D5 | SM-T22…T24, T26, T27, T40 |
 | M9-REQ-04 | P1 | Schedulers (`FOR UPDATE SKIP LOCKED`): attempt timeout 2 min, request expiry 15 min | M9-REQ-03 | 8 | D2, D8 | SM-T20, T21 (100 runs), T25 |
 | M9-REQ-05 | P1 | Accept / reject / cancel / status steps; provider-only completion; no backward steps | M9-REQ-01 | 8 | FR-ASSIST-04…11, SM-3…4 | SM-T29, T38 |
-| M9-REQ-06 | P1 | Suspension handling: withdraw offers, replacement requests, support interventions; admin resolve (A06/A07) | M9-REQ-05, M7-ADM-03 | 14 | SM-1, FR-ADMIN-09 | SM-T33…T37 |
+| M9-REQ-06 | P1 | Suspension handling: withdraw offers, replacement requests, support interventions; admin resolve (A06/A07) | M9-REQ-05, M7-ADM-03 | 14 | SM-1, FR-ADMIN-09 | SM-T33…T37; the Java suspension flow must match the SQL steps already proven by database tests 38–47 and 45a (`SuspensionRulesTest`, M2-DB-02) and is tested again here |
 | M9-REQ-07 | P1 | Timeline API + `/assistance-requests/my` | M9-REQ-01 | 4 | FR-ASSIST-15 | Includes every attempt |
 | M9-APP-01 | P1 | Customer flow S13–S18 incl. live countdown resynced from `expiresAt`, offline queue for send, reconnect banner | M9-REQ-07 | 20 | mockups S13–S18, ET-04…13 | Tap count 6 verified on device |
 | M9-APP-02 | P1 | Provider flow P06–P08: dashboard, offer with loud alert and countdown, active job steps | M9-REQ-05 | 16 | mockups P06–P08 | `OFFER_NO_LONGER_AVAILABLE`, `PROVIDER_AT_CAPACITY` states shown |
@@ -196,7 +197,7 @@ Google's closed-testing period in M12 adds calendar time that isn't work time.
 | ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
 |---|---|---|---|---|---|---|
 | M11-SEC-01 | P1 | Security review: dependency scan, OWASP ZAP baseline, headers, secrets rotation plan | M10 | 8 | NFR-SEC-* | No high findings open |
-| M11-PRV-01 | P1 | Account deletion + anonymisation flow; privacy policy page; data-safety inventory | M10 | 8 | FR-USER-03, AD-08, DB-G | Deletion test matches retention policy |
+| M11-PRV-01 | P1 | Account deletion + anonymisation flow; privacy policy page; data-safety inventory | M10 | 8 | FR-USER-03, AD-08, DB-G | Deletion test matches retention policy; the Java deletion/anonymisation flow follows §8.3 as already proven by database tests 33–36 (`AnonymisationRulesTest`, M2-DB-02) and is tested again here |
 | M11-OPS-01 | P1 | Hosting cost comparison (2–3 providers), then VPS + HTTPS + Docker Compose prod — **needs your approval before any paid resource** | M10 | 10 | architecture hosting decision | Written comparison approved by you |
 | M11-OPS-02 | P1 | Backups (daily) + one tested restore; uptime monitoring; log retention | M11-OPS-01 | 6 | NFR-REL-01, 02 | Restore drill recorded |
 | M11-REL-01 | P1 | Signed release AAB (keystore kept by you, never in git) | M11-SEC-01 | 4 | Play requirements | AAB builds in CI with secrets from GitHub |

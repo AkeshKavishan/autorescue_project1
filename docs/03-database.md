@@ -3,14 +3,15 @@
 | | |
 |---|---|
 | **Document** | `docs/03-database.md` (+ `docs/03-database-schema-draft.sql`) |
-| **Version** | **1.4** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01; 1.4: `doc_type` widened by V3, M2-DB-02) |
-| **Date** | 2026-12-09 |
+| **Version** | **1.5** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01; 1.4: `doc_type` widened by V3, M2-DB-02; 1.5: §9 database tests automated, M2-DB-02 complete) |
+| **Date** | 2026-12-10 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · architecture v1.0 |
 | **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **47 tests passed**, including real two-session races on provider capacity and on suspension versus acceptance (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.5 | 2026-12-10 | M2-DB-02 complete: §9 rewritten. All M1 database tests (1–47 + UI-7) are automated JUnit + Testcontainers tests on the real migrations, plus DB-12a, DB-45a and a schema-wide CHECK-length guard; 142/142 backend tests green. Original M1 results kept as §9.2 |
 | 1.4 | 2026-12-09 | M2-DB-02 found a defect: `provider_verification_documents.doc_type` was `varchar(20)`, but its CHECK allows `BUSINESS_REGISTRATION` (21 characters), so that type could never be stored. Fixed by Flyway **V3** (`varchar(30)`), approved by the owner; draft updated. Allowed values and API unchanged. New schema-wide guard test: no CHECK may allow a value longer than its column |
 | 1.3 | 2026-12-09 | M2-DB-01 (decision A1): §10 rewritten. V1 = complete structure (26 tables), V2 = Sri Lanka emergency numbers, V3+ = later changes; tested against the draft with 0 differences. No change to the schema itself |
 | 1.2 | 2026-12-09 | UI-5/UI-7: `emergency_contacts` (seeded for Sri Lanka) and `support_contacts` (empty until the owner provides details), with validation and a never-empty rule (§5.7); 9 more checks |
@@ -671,6 +672,32 @@ Deletion is refused while the user has an active request or job (AD-08). Otherwi
 
 ## 9. Validation results
 
+### 9.1 Automated database tests (M2-DB-02, 2026-12-10)
+
+Every M1 database test below now runs **automatically on every `mvnw verify`** as a JUnit test, against the real Flyway migrations (V1, V2, V3) on a temporary `postgis/postgis:17-3.5` database (Testcontainers, ADR-16). The developer's local `autorescue-db` is never used. Final result on the owner's PC: **142 tests, 0 failures, 0 errors, 0 skipped** (whole backend), BUILD SUCCESS.
+
+| M1 tests | Automated in (`backend/src/test/java/com/autorescue/db/rules/`) |
+|---|---|
+| 1–7, 16, 19 | `RequestAndOfferRulesTest` |
+| 8–14, plus **12a** (every document type can be stored) | `AccountVehicleProviderRulesTest` |
+| 15, 25, 26 | `OfferRaceAndCountersRulesTest` (test 15 is a real two-session race) |
+| 17, 18, 31, 32 | `ProtectedRecordsRulesTest` |
+| 20–24 | `ProviderCapacityRulesTest` (test 21 is a real two-session race) |
+| 27–30 | `DerivedStatisticsRulesTest` |
+| 33–36 | `AnonymisationRulesTest` |
+| 37 and the spatial-index check | `NearbySearchRulesTest` (test-only Colombo sample data, `src/test/resources/db/fixtures/colombo-sample.sql`) |
+| 38–47, plus **45a** (an acceptance waiting for a suspension is refused) | `SuspensionRulesTest` (tests 45, 45a and 46 are real two-session races) |
+| UI-7 checks (§5.7), 9 tests | `EmergencyAndSupportContactsRulesTest` |
+| New guard: no CHECK may allow a value longer than its column | `CheckValuesFitTheirColumnsTest` |
+
+**How the tests are made trustworthy** (`db/support/`): each test gets its **own copy** of the migrated database (`TestDatabases`, `IsolatedDatabaseTest`), so tests never affect each other. Every refusal is checked by its **exact constraint name or trigger reason** (`Refusals`), so a test cannot pass because of a typo or a different rule. Race tests ask PostgreSQL itself that the second session is really waiting for a lock (`Concurrency`), with no timing guesses. Self-checks (`DatabaseTestSupportSelfTest`) prove these helpers fail when they should, and a scratch-only mutation (removing the `APPROVED` guard from the capacity trigger) made exactly the two tests that depend on it fail.
+
+**Defect found by the automation:** `provider_verification_documents.doc_type` was `varchar(20)`, too short for the allowed value `BUSINESS_REGISTRATION` (21 characters). Fixed by Flyway **V3** (owner-approved; see §10). No other defect was found.
+
+**What these tests do not cover yet:** steps that the Java application will perform (accepting and timing out offers, suspension handling, account deletion and anonymisation) are written in the tests as SQL that follows the approved patterns (§5.3, §8.3 and `docs/04-request-state-machine.md` §3.2). They prove the **database** guarantees. The **Java implementations** are tested again in their own tasks: M9 request transitions and suspension handling (M9-REQ-06, SM-T01…T40) and account deletion and anonymisation (M11-PRV-01). Running these tests in CI is confirmed in M2-OPS-01.
+
+### 9.2 Original M1 validation (manual, 2026-12-09)
+
 The complete schema (`docs/03-database-schema-draft.sql`) was created in an empty PostgreSQL 16 + PostGIS 3.4 database: **24 tables, 1 view, 4 trigger functions, no errors**. Colombo sample data was loaded, and then each test **deliberately tried to break a rule**:
 
 | # | Attempt | Result |
@@ -721,7 +748,7 @@ The complete schema (`docs/03-database-schema-draft.sql`) was created in an empt
 
 **Added for v1.1 (SM-1):** tests 38–47 (provider suspension across offer, ACCEPTED and ON_THE_WAY in one transaction; suspended provider can't accept; one replacement only; intervention consistency; support reassignment; admin history needs the admin id; customer suspension; **suspension-versus-acceptance race in both orders**; statistics still reconcile). Details in `docs/04-request-state-machine.md` §9.2. All 37 earlier tests were re-run on the v1.1 schema and pass.
 
-These tests become automated **Testcontainers** tests (with the real `postgis/postgis:17-3.5` image) in M2–M9 (ADR-16).
+These tests are now automated: see §9.1.
 
 ---
 
