@@ -2,7 +2,7 @@
 
 **Vehicle assistance and garage discovery platform.** AutoRescue helps vehicle owners in Sri Lanka find verified garages, mobile mechanics and roadside assistance providers that can actually help with **their vehicle** and **their problem**, near **where they are**.
 
-> **Status:** **M0 ✅ complete** (2026-12-08). **M1 ✅ complete** (2026-12-09): design documentation signed off, see `docs/09-m1-signoff.md`. **M2 backend foundation 🔄 in progress**: M2-BE-01 done (Spring Boot 4.2.0 skeleton in `backend/`).
+> **Status:** **M0 ✅ complete** (2026-12-08). **M1 ✅ complete** (2026-12-09): design documentation signed off, see `docs/09-m1-signoff.md`. **M2 backend foundation 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton in `backend/`) and M2-BE-02 (architecture rules checked by ArchUnit) done.
 > The Flutter/Android toolchain is set up at the start of M8 (decision D9 in the plan).
 > Full plan, architecture, database design and API design: [`docs/00-project-plan.md`](docs/00-project-plan.md)
 
@@ -284,7 +284,7 @@ Run these from `D:\dev\autorescue\infra`.
 |---|---|
 | M0 Environment & repository | ✅ Done 2026-12-08 (GitHub push pending) |
 | M1 Design docs (SRS, architecture, database, OpenAPI, state machines, UI + design system + mockups, backlog) | ✅ Completed 2026-12-09 (`docs/09-m1-signoff.md`) |
-| M2 Backend foundation (Spring Boot, Flyway, CI) | 🔄 In progress: M2-BE-01 ✅ |
+| M2 Backend foundation (Spring Boot, Flyway, CI) | 🔄 In progress: M2-BE-01 ✅, M2-BE-02 ✅ |
 | M3 Auth & users | ⏳ |
 | M4 Catalog & vehicles | ⏳ |
 | M5 Providers | ⏳ |
