@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/uml/sequence-diagrams.md` |
-| **Version** | 0.1, **draft for review** |
+| **Version** | **1.0, approved** 2026-12-09 |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use-case model v1.0 · activity diagrams (approved 2026-12-09) · plan v0.4 (API, Section 6A) |
 
@@ -24,11 +24,16 @@
 | `AsstSvc` | Assistance requests and the request state machine | `assistance` |
 | `OfferSvc` | Offers to providers, the "offer next" routine | `assistance` |
 | `Sched` | Scheduled job, every ~10 s | `assistance` |
-| `NotifSvc` | Saves in-app notifications and sends push, **after** the database commit | `notification` |
+| `NotifSvc` | Records notifications: inserts the in-app notification **and** an outbox message in the **same transaction** as the business change | `notification` |
+| `Outbox` | Outbox dispatcher (scheduled, every ~5 s): sends waiting push and email messages, retries failures | `notification` |
 | `DB` | PostgreSQL + PostGIS | — |
 | `FCM` / `Mail` | Firebase Cloud Messaging / email service | external |
 
-**Why `NotifSvc` runs after the commit.** Services publish an event (for example `RequestAccepted`), and `NotifSvc` reacts only **after** the database transaction has committed. If a push were sent first and the database write then failed, users would be told something that never happened.
+**How notifications are delivered: transactional outbox (approved 2026-12-09).** When something happens (for example `RequestAccepted`), the service records the notification **inside the same database transaction** as the change itself: one row in `notifications` (the in-app inbox) and one row in `outbox_messages` ("push this to that device"). Separately, the **outbox dispatcher** picks up waiting messages and sends them through FCM or email. This gives two guarantees:
+- **Never too early:** if the transaction is rolled back, the outbox row disappears with it, so nobody is told about something that didn't happen.
+- **Never lost:** if the server crashes right after the commit, or FCM is briefly down, the message is still waiting in the database and is sent (or retried) later. A plain "send after commit" would lose it.
+
+In the diagrams, `-)NotifSvc` arrows marked *(after commit)* therefore mean "recorded in the outbox in this transaction, **sent by the dispatcher after the commit**". SD-09 shows the dispatcher.
 
 | ID | Sequence | Use cases / activities | Release |
 |---|---|---|---|
@@ -40,6 +45,7 @@
 | SD-06 | Provider accepts an offer (incl. the race with the timeout) | UC-26 · AD-06 | B |
 | SD-07 | Rejection or timeout → automatic fallback → REJECTED / EXPIRED | UC-26, UC-40, UC-41 · AD-06 | B |
 | SD-08 | Job status update, customer polling, cancellation | UC-11, UC-12, UC-27, UC-28 · AD-07 | B |
+| SD-09 | Outbox dispatcher: reliable push and email delivery | UC-42 | B |
 
 ---
 
@@ -99,7 +105,7 @@ sequenceDiagram
 ```
 
 **Design notes**
-- Reuse detection (the last `else`): a refresh token is single-use. If an already-used one shows up again, someone may have copied it, so the whole session family is revoked. This strengthens NFR-SEC-03.
+- **Reuse detection** (the last `else`, approved 2026-12-09): a refresh token is single-use. If an already-used one shows up again, someone may have copied it. The system then (1) revokes **all** of that user's refresh tokens and (2) increases the user's `token_version`. Every access token carries the version it was issued with, and `Sec` rejects tokens with an older version. So even access tokens that haven't expired yet stop working within seconds, instead of up to 15 minutes later. The same mechanism handles password change, password reset and suspension (FR-AUTH-07). The user simply logs in again on their own devices.
 - Logout (`POST /auth/logout`) revokes the refresh token and deletes the device token (FR-AUTH-05, FR-NOTIF-03).
 
 ---
@@ -425,6 +431,50 @@ Cancelling while `PENDING` follows SD-07's withdrawal path: the open attempt bec
 
 ---
 
+## SD-09 Outbox dispatcher: reliable push and email delivery (MVP-B)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Svc as Any service (e.g. OfferSvc)
+  participant DB
+  participant Outbox as Outbox dispatcher
+  participant FCM
+  participant Mail
+
+  Svc->>DB: BEGIN
+  Svc->>DB: Business change (e.g. request ACCEPTED + history)
+  Svc->>DB: Insert notification (in-app inbox) + outbox_messages row (status PENDING)
+  Svc->>DB: COMMIT (all or nothing)
+
+  loop Every ~5 s
+    Outbox->>DB: SELECT up to 50 PENDING messages due now FOR UPDATE SKIP LOCKED
+    loop Each message
+      alt Push message
+        Outbox->>FCM: Send to each device token of the user (message id included)
+        alt Sent
+          Outbox->>DB: status SENT, sent_at = now
+        else Token no longer valid
+          Outbox->>DB: Delete that device token, mark SENT for the rest
+        else Temporary failure (network, FCM 5xx)
+          Outbox->>DB: attempts + 1, next_attempt_at = now + backoff (30 s, 2 min, 10 min...)
+        end
+      else Email message (password reset)
+        Outbox->>Mail: Send email
+        Outbox->>DB: SENT, or retry with backoff
+      end
+    end
+    Outbox->>DB: Messages over max attempts (e.g. 8) become FAILED and are logged for the admin
+  end
+```
+
+**Notes**
+- **At-least-once delivery:** after a crash between sending and marking `SENT`, a message may rarely be sent twice. The app ignores a notification whose message id it has already shown.
+- **Push is only a hint.** The in-app notification list and the status-screen polling (SD-08) are always correct, even if every push fails (SRS A-03).
+- `SKIP LOCKED` lets the dispatcher run safely even if a second backend instance is added later.
+
+---
+
 ## Consistency check
 
 Every rule below was checked against the approved documents. **✅ = consistent.**
@@ -452,14 +502,17 @@ Every rule below was checked against the approved documents. **✅ = consistent.
 | Status screen polls (push not trusted) | FR-ASSIST-10, A-03 | UC-11 | AD-05 | SD-08 ✅ |
 | Cancel only before arrival, reason after acceptance | FR-ASSIST-11 (v1.0.1) | UC-12, UC-28 | AD-07 | SD-08 ✅ |
 | Admin actions audited | FR-ADMIN-06 | UC-31 | AD-04 | SD-04 ✅ |
+| Notifications never sent for rolled-back changes, never lost | FR-NOTIF-01…02, A-03 | UC-42 | — | SD-09 (outbox) ✅ |
+| Suspended or compromised sessions stop quickly | FR-AUTH-07, NFR-SEC-03 | UC-06, UC-32 | — | SD-01 (token_version) ✅ |
 | Documents private | NFR-SEC-07 | UC-31 | AD-04 | SD-04 ✅ |
 
 **Inconsistencies found:** none.
 
 **Design details added here (no conflict with any approved document):**
-1. **Refresh-token reuse detection** (SD-01). Reusing an old refresh token revokes all of that user's sessions. This strengthens NFR-SEC-03.
-2. **Notifications are sent after the database commit** (all diagrams), so users are never told about something that was rolled back.
-3. **Conditional `UPDATE … WHERE status = 'OFFERED'`** as the single mechanism that decides races between accept, reject, timeout and cancel (SD-06, SD-07).
-4. **New error codes** to add to the API specification in step 7: `ACCOUNT_DISABLED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`, `RESET_TOKEN_INVALID`, `OFFER_NO_LONGER_AVAILABLE`, `ILLEGAL_TRANSITION`, `CANCEL_NOT_ALLOWED`.
+All four were **approved on 2026-12-09**, with these technical conditions:
+1. **Refresh-token reuse detection** (SD-01) revokes all of the user's refresh tokens **and** increases `token_version`, so the user's access tokens stop working too.
+2. **Transactional outbox** (SD-09): notifications are recorded in the same transaction as the change and sent by a retrying dispatcher, so none is sent too early or lost.
+3. **Atomic state transitions:** every change to an offer or request (accept, reject, timeout, cancel, status update) is a single conditional `UPDATE … WHERE status = <expected>` inside a transaction. Partial unique indexes and optimistic locking (`version`) are the database's safety net, so there's never a duplicate assignment (SD-06, SD-07, SD-08).
+4. **Seven new error codes**, which **must** appear in the API specification (M1 step 7): `ACCOUNT_DISABLED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`, `RESET_TOKEN_INVALID`, `OFFER_NO_LONGER_AVAILABLE`, `ILLEGAL_TRANSITION`, `CANCEL_NOT_ALLOWED`.
 
 **Next (M1 step 5):** the architecture document. It fixes the backend's package layout, the two security filter chains, configuration and secrets handling, and the deployment picture.
