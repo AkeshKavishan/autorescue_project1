@@ -1,6 +1,6 @@
-# AutoRescue — Project Plan & Architecture (v1.2)
+# AutoRescue — Project Plan & Architecture (v1.3)
 
-> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton) and M2-BE-02 (ArchUnit architecture rules) done; next M2-BE-03. Task-level progress: `docs/07-dev-backlog.md` → Progress.
+> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton), M2-BE-02 (ArchUnit architecture rules) and M2-BE-03 (standard error format) done; next M2-DB-01. Task-level progress: `docs/07-dev-backlog.md` → Progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
 > Last updated: 2026-12-09
 
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v1.3 | 2026-12-09 | M2-BE-03 done: one RFC 9457 error format with the 31 approved codes (`common.error`), checked against `openapi.yaml` by the build; validation starter added; 67/67 tests green. Spring Framework resolved by Boot 4.2.0: 7.1.0 |
 | v1.2 | 2026-12-09 | M2-BE-02 done: ArchUnit 1.5.1 enforces architecture §4.1–4.2 (module arrows, application-only access, no cycles, layer direction, no web code in domain), proven by 6 planted violations; 15/15 tests green, plus 2 guard checks added in review |
 | v1.1 | 2026-12-09 | M2 started. **D10: Spring Boot 4.2.0** (replaces the backlog's "Spring Boot 3": 3.5 left free support on 30 Jun 2026). M2-BE-01 done: backend skeleton with 11 feature modules + `common`, 4 tests green |
 | v1.0 | 2026-12-09 | **M1 completed.** R-1: full scope kept, planning estimate **28–31 weeks** at ~17.5 h/week (548 task hours). R-2/R-3: design system, mockups and logo approved subject to a final visual and branding review in M8. R-4: SRS 1.0.5 and backlog 1.1 (79 tasks with priorities) approved. R-5: M2 starts after sign-off and a confirmed push. Sign-off report: `docs/09-m1-signoff.md` |
@@ -848,8 +849,9 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 |---|---|---|
 | M2-BE-01 | Spring Boot 4.2.0 project, Maven Wrapper, 11 feature modules + `common`, `ModuleStructureTest` | ✅ 2026-12-09 |
 | M2-BE-02 | ArchUnit 1.5.1 module and layer rules (`ArchitectureRules`), self-tests with planted violations | ✅ 2026-12-09 |
-| M2-BE-03 | RFC 9457 error format (`ProblemDetail` + `code`) | ⏳ Next |
-| M2-DB-01 … M2-DOC-01 | See `docs/07-dev-backlog.md` | ⏳ |
+| M2-BE-03 | RFC 9457 error format (`ProblemDetail` + `code`), 31 codes, validation errors, no-leak 500 | ✅ 2026-12-09 |
+| M2-DB-01 | Flyway V1 migration from the approved schema | ⏳ Next |
+| M2-DB-02 … M2-DOC-01 | See `docs/07-dev-backlog.md` | ⏳ |
 
 ## M1 sign-off decisions (2026-12-09)
 
