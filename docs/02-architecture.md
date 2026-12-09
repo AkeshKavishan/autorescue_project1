@@ -3,13 +3,14 @@
 | | |
 |---|---|
 | **Document** | `docs/02-architecture.md` |
-| **Version** | **1.1, approved** 2026-12-09 |
+| **Version** | **1.2, approved** 2026-12-09 |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.2 | 2026-12-09 | §5.9: the device changing its password stays logged in; security notification (API-7, FR-AUTH-12) |
 | 1.1 | 2026-12-09 | Aligned with database design v1.0: provider capacity in the safety layers (§5.2), `ReconciliationJob` (§5.4), error code `PROVIDER_AT_CAPACITY` (§5.5) |
 | 1.0 | 2026-12-09 | Approved with conditions on rate limiting (§5.8), session revocation and admin security (§5.9), and provider-independent, cost-conscious hosting (§7, ADR-14) |
 | 0.1 | 2026-12-09 | First draft |
@@ -328,7 +329,7 @@ Profiles: `dev` (local Docker database), `test` (Testcontainers), `prod`.
 | Event | Refresh tokens (mobile) | Access tokens (mobile) | Admin web sessions |
 |---|---|---|---|
 | **Refresh-token reuse detected** | All of the user's tokens revoked **immediately** (database update) | Stop working within **≤ 30 s** (`token_version` +1) | Invalidated **immediately** |
-| **Password changed or reset** | All revoked immediately | Stop within ≤ 30 s | Invalidated immediately |
+| **Password changed or reset** | All revoked immediately. After a *change*, the device that made it receives a fresh pair and stays logged in (API-7). A security notification is sent (FR-AUTH-12) | Stop within ≤ 30 s | Invalidated immediately |
 | **Account suspended** (admin action) | All revoked immediately | Stop within ≤ 30 s | Invalidated immediately |
 | **Logout** | That device's token revoked immediately | Expires naturally (≤ 15 min), and the app deletes it | That session ends |
 | **Account deleted** | All revoked immediately | Stop within ≤ 30 s | Invalidated immediately |

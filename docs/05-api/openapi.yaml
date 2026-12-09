@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: AutoRescue API
-  version: 0.1.0-draft
+  version: 1.0.0
   license:
     name: Proprietary. All rights reserved.
+    identifier: LicenseRef-AutoRescue-Proprietary
   summary: Vehicle assistance and garage discovery platform (Sri Lanka first).
   description: |
     REST API used by the AutoRescue Flutter app (customers, visitors and providers).
@@ -18,11 +19,12 @@ info:
     - Errors use RFC 9457 Problem Details with a stable `code` (see `Problem` schema).
     - Lists are paged: `?page=0&size=20` (max 100).
     - Releases: **A** = MVP-A (discovery), **B** = MVP-B (assistance), shown in each operation as `x-release`.
+    - Every operation lists its allowed roles in `x-roles` (PUBLIC, CUSTOMER, PROVIDER) and the
+      SRS requirements it implements in `x-srs`. ADMIN accounts cannot use this API at all: they
+      are refused by `/auth/login` and work only in the admin website.
 servers:
-  - url: http://localhost:8080/api/v1
-    description: Local development (M2+)
-  - url: https://api.example.invalid/api/v1
-    description: Production placeholder (host chosen in M11)
+  - url: /api/v1
+    description: Relative to the host serving the API (local development http://localhost:8080; production host chosen in M11)
 security:
   - bearerAuth: []
 tags:
@@ -53,6 +55,8 @@ paths:
     post:
       tags: [Auth]
       operationId: register
+      x-roles: [PUBLIC]
+      x-srs: [FR-AUTH-01, FR-AUTH-02, FR-AUTH-03, FR-AUTH-06, FR-AUTH-10, FR-AUTH-11]
       summary: Register a CUSTOMER or PROVIDER account (FR-AUTH-01, 02, 03, 06, 10)
       x-release: A
       security: []
@@ -79,6 +83,8 @@ paths:
     post:
       tags: [Auth]
       operationId: login
+      x-roles: [PUBLIC]
+      x-srs: [FR-AUTH-04, FR-AUTH-07]
       summary: Log in with email and password (FR-AUTH-04, 07). ADMIN accounts are refused here.
       description: |
         Wrong email and wrong password return the **same** `401 INVALID_CREDENTIALS`.
@@ -113,6 +119,8 @@ paths:
     post:
       tags: [Auth]
       operationId: refreshTokens
+      x-roles: [PUBLIC]
+      x-srs: [FR-AUTH-04, FR-AUTH-07, NFR-SEC-03]
       summary: Exchange a refresh token for a new token pair (rotation + reuse detection, SD-01)
       description: |
         Each refresh token works **once**. Reusing an old one revokes **all** of the user's
@@ -146,6 +154,8 @@ paths:
     post:
       tags: [Auth]
       operationId: logout
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-AUTH-05, FR-NOTIF-03]
       summary: Revoke this device's refresh token (FR-AUTH-05)
       x-release: A
       requestBody:
@@ -161,6 +171,8 @@ paths:
     post:
       tags: [Auth]
       operationId: requestPasswordReset
+      x-roles: [PUBLIC]
+      x-srs: [FR-AUTH-08]
       summary: Send a password-reset link if the email belongs to an active account (FR-AUTH-08)
       description: Always answers `202`, whether or not the email exists.
       x-release: B
@@ -183,6 +195,8 @@ paths:
     post:
       tags: [Auth]
       operationId: confirmPasswordReset
+      x-roles: [PUBLIC]
+      x-srs: [FR-AUTH-08, FR-AUTH-12]
       summary: Set a new password with a valid reset token; ends all sessions (FR-AUTH-08)
       x-release: B
       security: []
@@ -197,7 +211,7 @@ paths:
                 token: { type: string, minLength: 20, maxLength: 200 }
                 newPassword: { $ref: '#/components/schemas/Password' }
       responses:
-        '204': { description: Password changed; all sessions revoked }
+        '204': { description: 'Password changed; all sessions revoked; security notification recorded (FR-AUTH-12)' }
         '400':
           description: '`RESET_TOKEN_INVALID` (missing, used or expired) or `VALIDATION_ERROR`'
           content:
@@ -210,6 +224,8 @@ paths:
     get:
       tags: [Users]
       operationId: getMyProfile
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-USER-01]
       summary: View my profile (FR-USER-01)
       x-release: A
       responses:
@@ -222,6 +238,8 @@ paths:
     put:
       tags: [Users]
       operationId: updateMyProfile
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-USER-01]
       summary: Update my name and phone (FR-USER-01)
       x-release: A
       requestBody:
@@ -240,6 +258,8 @@ paths:
     delete:
       tags: [Users]
       operationId: deleteMyAccount
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-USER-03, FR-USER-04]
       summary: Delete my account (FR-USER-03, 04; AD-08; database §8.3)
       description: |
         Requires the current password. Refused while the user has an active request or job.
@@ -271,7 +291,19 @@ paths:
     post:
       tags: [Users]
       operationId: changeMyPassword
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-USER-02, FR-AUTH-03, FR-AUTH-12]
       summary: Change password with the current one; ends all other sessions (FR-USER-02, architecture §5.9)
+      description: |
+        - The **current password is required** (re-authentication). Wrong → `401 INVALID_CREDENTIALS`.
+          Attempts are rate-limited like login (`429`).
+        - The new password must meet FR-AUTH-03, must not equal the email and must differ from the
+          current password (`400 VALIDATION_ERROR` with field errors).
+        - On success, in one transaction: all of the user's refresh tokens are revoked and
+          `token_version` is increased, so **every other device must log in again**. **This** device
+          receives a fresh token pair in the response and stays logged in.
+        - A **security notification** ("Your password was changed") is recorded: in-app/push, and an
+          email once the email service exists (M10). FR-AUTH-12.
       x-release: A
       requestBody:
         required: true
@@ -291,16 +323,19 @@ paths:
               schema: { $ref: '#/components/schemas/TokenResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401':
-          description: '`INVALID_CREDENTIALS` (current password wrong)'
+          description: '`INVALID_CREDENTIALS` (current password wrong), or not logged in'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 
   # ------------------------------------------------------------------ Catalog
   /vehicle-categories:
     get:
       tags: [Catalog]
       operationId: listVehicleCategories
+      x-roles: [PUBLIC]
+      x-srs: [FR-CAT-01]
       summary: Active vehicle categories (FR-CAT-01)
       x-release: A
       security: []
@@ -318,6 +353,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: listFuelTypes
+      x-roles: [PUBLIC]
+      x-srs: [FR-CAT-01]
       summary: Active fuel types / powertrains (FR-CAT-01)
       x-release: A
       security: []
@@ -335,6 +372,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: listServices
+      x-roles: [PUBLIC]
+      x-srs: [FR-CAT-01]
       summary: Active services (FR-CAT-01)
       x-release: A
       security: []
@@ -352,6 +391,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: listProblemTypes
+      x-roles: [PUBLIC]
+      x-srs: [FR-CAT-01, FR-CAT-03]
       summary: Active problem types with the services that solve them (FR-CAT-03)
       x-release: B
       security: []
@@ -369,6 +410,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: listBrands
+      x-roles: [PUBLIC]
+      x-srs: [FR-VEH-05]
       summary: Active vehicle brands (FR-VEH-05)
       x-release: A
       security: []
@@ -386,6 +429,8 @@ paths:
     get:
       tags: [Catalog]
       operationId: listModels
+      x-roles: [PUBLIC]
+      x-srs: [FR-VEH-05]
       summary: Active models of a brand (FR-VEH-05)
       x-release: A
       security: []
@@ -409,6 +454,8 @@ paths:
     get:
       tags: [Vehicles]
       operationId: listMyVehicles
+      x-roles: [CUSTOMER]
+      x-srs: [FR-VEH-01, FR-VEH-04]
       summary: My vehicles (FR-VEH-01). Role CUSTOMER.
       x-release: A
       responses:
@@ -424,6 +471,8 @@ paths:
     post:
       tags: [Vehicles]
       operationId: addVehicle
+      x-roles: [CUSTOMER]
+      x-srs: [FR-VEH-01, FR-VEH-02]
       summary: Add a vehicle (FR-VEH-01, 02). Role CUSTOMER.
       x-release: A
       requestBody:
@@ -446,9 +495,12 @@ paths:
     get:
       tags: [Vehicles]
       operationId: getVehicle
+      x-roles: [CUSTOMER]
+      x-srs: [FR-VEH-04]
       summary: One of my vehicles (FR-VEH-04). Not mine → 404.
       x-release: A
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Vehicle
           content:
@@ -459,6 +511,8 @@ paths:
     put:
       tags: [Vehicles]
       operationId: updateVehicle
+      x-roles: [CUSTOMER]
+      x-srs: [FR-VEH-03, FR-VEH-04]
       summary: Update one of my vehicles (FR-VEH-03)
       x-release: A
       requestBody:
@@ -467,6 +521,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/VehicleInput' }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
           content:
@@ -478,9 +533,12 @@ paths:
     delete:
       tags: [Vehicles]
       operationId: deleteVehicle
+      x-roles: [CUSTOMER]
+      x-srs: [FR-VEH-03]
       summary: Delete (soft) one of my vehicles (FR-VEH-03)
       x-release: A
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -495,6 +553,8 @@ paths:
     get:
       tags: [Providers (public)]
       operationId: searchNearbyProviders
+      x-roles: [PUBLIC]
+      x-srs: [FR-DISC-01, FR-DISC-02, FR-DISC-03, FR-DISC-04, FR-DISC-05, FR-DISC-06, FR-DISC-08, FR-DISC-09, FR-DISC-10, BR-01, BR-02]
       summary: Find matching providers near a location (FR-DISC-01…10, BR-01, BR-02). No login needed.
       description: |
         Returns only APPROVED providers that offer the service, support the vehicle
@@ -535,6 +595,8 @@ paths:
     get:
       tags: [Providers (public)]
       operationId: getProvider
+      x-roles: [PUBLIC]
+      x-srs: [FR-DISC-07, FR-PROV-08]
       summary: Public provider details (FR-DISC-07). Only APPROVED providers; otherwise 404.
       x-release: A
       security: [ {}, { bearerAuth: [] } ]
@@ -553,6 +615,8 @@ paths:
     get:
       tags: [Providers (public)]
       operationId: getProviderServices
+      x-roles: [PUBLIC]
+      x-srs: [FR-DISC-07]
       summary: Services of an approved provider
       x-release: A
       security: [ {}, { bearerAuth: [] } ]
@@ -572,6 +636,8 @@ paths:
     get:
       tags: [Providers (public)]
       operationId: getProviderReviews
+      x-roles: [PUBLIC]
+      x-srs: [FR-REV-02, FR-REV-05]
       summary: Visible reviews of an approved provider, newest first (FR-REV-02)
       x-release: B
       security: [ {}, { bearerAuth: [] } ]
@@ -599,6 +665,8 @@ paths:
     post:
       tags: [Providers (my business)]
       operationId: createMyProviderProfile
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-01]
       summary: Create my business profile in DRAFT (FR-PROV-01). Role PROVIDER, one per account.
       x-release: A
       requestBody:
@@ -625,9 +693,12 @@ paths:
     get:
       tags: [Providers (my business)]
       operationId: getMyProvider
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-07]
       summary: My business profile including status, capacity and statistics (FR-PROV-07)
       x-release: A
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Profile
           content:
@@ -638,6 +709,8 @@ paths:
     put:
       tags: [Providers (my business)]
       operationId: updateMyProvider
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-01, FR-PROV-10]
       summary: Update my business profile (allowed while PENDING; FR-PROV-10)
       x-release: A
       requestBody:
@@ -646,6 +719,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ProviderInput' }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
           content:
@@ -659,6 +733,8 @@ paths:
     put:
       tags: [Providers (my business)]
       operationId: replaceMyServices
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-02]
       summary: Replace the list of services I offer (FR-PROV-02)
       x-release: A
       requestBody:
@@ -676,6 +752,7 @@ paths:
                   uniqueItems: true
                   items: { type: integer, minimum: 1 }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Saved list
           content:
@@ -691,6 +768,8 @@ paths:
     put:
       tags: [Providers (my business)]
       operationId: replaceMyCompatibility
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-03]
       summary: Replace supported vehicle category + fuel type pairs (FR-PROV-03)
       x-release: A
       requestBody:
@@ -707,6 +786,7 @@ paths:
                   maxItems: 60
                   items: { $ref: '#/components/schemas/CompatibilityItem' }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Saved list
           content:
@@ -722,6 +802,8 @@ paths:
     put:
       tags: [Providers (my business)]
       operationId: replaceMyHours
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-04]
       summary: Replace weekly opening hours, one range per day, overnight allowed (FR-PROV-04, DB-B)
       description: A day missing from the list means closed. `closesAt` earlier than `opensAt` means closing after midnight (e.g. 20:00–02:00).
       x-release: A
@@ -738,6 +820,7 @@ paths:
                   maxItems: 7
                   items: { $ref: '#/components/schemas/OperatingDay' }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Saved
           content:
@@ -753,6 +836,8 @@ paths:
     patch:
       tags: [Providers (my business)]
       operationId: updateMyAvailability
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-05, FR-PROV-11]
       summary: Switch accepting requests on/off and/or set job capacity (FR-PROV-05, FR-PROV-11, DB-A)
       x-release: A
       requestBody:
@@ -766,6 +851,7 @@ paths:
                 acceptingRequests: { type: boolean }
                 maxConcurrentJobs: { type: integer, minimum: 1, maximum: 20 }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
           content:
@@ -784,9 +870,12 @@ paths:
     get:
       tags: [Providers (my business)]
       operationId: listMyDocuments
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-06]
       summary: My verification documents (metadata only)
       x-release: A
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: List
           content:
@@ -798,6 +887,8 @@ paths:
     post:
       tags: [Providers (my business)]
       operationId: uploadMyDocument
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-06]
       summary: Upload a verification document, PDF/JPG/PNG, max 5 MB (FR-PROV-06)
       x-release: A
       requestBody:
@@ -811,6 +902,7 @@ paths:
                 docType: { type: string, enum: [BUSINESS_REGISTRATION, NIC, OTHER] }
                 file: { type: string, format: binary }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Stored privately
           content:
@@ -828,9 +920,12 @@ paths:
     post:
       tags: [Providers (my business)]
       operationId: submitForVerification
+      x-roles: [PROVIDER]
+      x-srs: [FR-PROV-07, FR-PROV-08]
       summary: Submit my profile for admin review, DRAFT/REJECTED → PENDING (AD-04)
       x-release: A
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Now PENDING (hidden from discovery until approved)
           content:
@@ -844,7 +939,13 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422':
-          description: '`PROFILE_INCOMPLETE` (needs services, compatibility and at least one document)'
+          description: |
+            `PROFILE_INCOMPLETE`: the `errors` list names every missing or invalid item, e.g.
+            `{field: "services", message: "Choose at least one service"}`,
+            `{field: "documents", message: "Upload at least one verification document"}`.
+            Checked: business name, type, phone, address, city, district, map location, service radius,
+            at least one service, at least one vehicle compatibility, opening hours (or 24h days),
+            at least one document. Only ADMIN users in the admin website can approve or reject.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -854,6 +955,8 @@ paths:
     post:
       tags: [Assistance (customer)]
       operationId: createAssistanceRequest
+      x-roles: [CUSTOMER]
+      x-srs: [FR-ASSIST-01, FR-ASSIST-02, FR-ASSIST-03, FR-ASSIST-12, FR-ASSIST-13, BR-09, BR-14]
       summary: Create an emergency request and offer it to the chosen provider (UC-10, SD-05)
       description: |
         Requires an `Idempotency-Key` header (UUID). Repeating the call with the same key
@@ -900,12 +1003,15 @@ paths:
     get:
       tags: [Assistance (customer)]
       operationId: listMyRequests
+      x-roles: [CUSTOMER]
+      x-srs: [FR-ASSIST-15]
       summary: My requests, newest first (FR-ASSIST-15)
       x-release: B
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Page
           content:
@@ -924,6 +1030,8 @@ paths:
     get:
       tags: [Assistance (customer), Assistance (provider)]
       operationId: getAssistanceRequest
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-ASSIST-05, FR-ASSIST-08, FR-ASSIST-10, BR-10]
       summary: Request details; what is visible depends on who asks (FR-ASSIST-05, 08, 10; BR-10)
       description: |
         - **Owner customer:** full request; provider name and phone once accepted.
@@ -951,6 +1059,8 @@ paths:
     get:
       tags: [Assistance (customer), Assistance (provider)]
       operationId: getRequestTimeline
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-ASSIST-10, BR-12]
       summary: Status history and attempt summary (FR-ASSIST-10, BR-12)
       description: Customers see attempt numbers and outcomes but not other providers' names.
       x-release: B
@@ -969,6 +1079,8 @@ paths:
     post:
       tags: [Assistance (customer), Assistance (provider)]
       operationId: cancelRequest
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-ASSIST-11]
       summary: Cancel (customer while PENDING; customer or assigned provider while ACCEPTED/ON_THE_WAY) (FR-ASSIST-11)
       x-release: B
       parameters:
@@ -1005,6 +1117,8 @@ paths:
     get:
       tags: [Assistance (provider)]
       operationId: listMyOpenOffers
+      x-roles: [PROVIDER]
+      x-srs: [FR-ASSIST-04, FR-ASSIST-05]
       summary: Requests currently offered to me, with their deadline for the countdown (FR-ASSIST-04)
       x-release: B
       responses:
@@ -1022,6 +1136,8 @@ paths:
     get:
       tags: [Assistance (provider)]
       operationId: listMyJobs
+      x-roles: [PROVIDER]
+      x-srs: [FR-ASSIST-15]
       summary: My accepted and finished jobs (FR-ASSIST-15)
       x-release: B
       parameters:
@@ -1053,11 +1169,14 @@ paths:
     post:
       tags: [Assistance (provider)]
       operationId: acceptOffer
+      x-roles: [PROVIDER]
+      x-srs: [FR-ASSIST-06, FR-ASSIST-08, BR-08, BR-10, BR-14]
       summary: Accept the open offer (atomic; SD-06, BR-08, BR-14)
       x-release: B
       parameters:
         - $ref: '#/components/parameters/RequestId'
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Accepted; full job details now visible (BR-10)
           content:
@@ -1077,6 +1196,8 @@ paths:
     post:
       tags: [Assistance (provider)]
       operationId: rejectOffer
+      x-roles: [PROVIDER]
+      x-srs: [FR-ASSIST-06, FR-ASSIST-07, BR-06]
       summary: Reject the open offer; the system offers it to the next provider (SD-07)
       x-release: B
       parameters:
@@ -1090,6 +1211,7 @@ paths:
               properties:
                 reason: { type: string, maxLength: 300 }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '204': { description: Rejected }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1103,6 +1225,8 @@ paths:
     patch:
       tags: [Assistance (provider)]
       operationId: updateJobStatus
+      x-roles: [PROVIDER]
+      x-srs: [FR-ASSIST-09]
       summary: Move my job forward (ON_THE_WAY → ARRIVED → IN_PROGRESS → COMPLETED; ACCEPTED → IN_PROGRESS for workshop jobs) (FR-ASSIST-09)
       x-release: B
       parameters:
@@ -1121,6 +1245,7 @@ paths:
                   minimum: 0
                   description: The `version` you last saw (optimistic locking).
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
           content:
@@ -1130,7 +1255,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`ILLEGAL_TRANSITION` or `STALE_VERSION` (someone changed it first; reload)'
+          description: |
+            `ILLEGAL_TRANSITION` (step not allowed from the current status), or `STALE_VERSION`: the
+            `version` sent is older than the stored one. The problem body includes `currentStatus` and
+            `currentVersion`. The app must **reload** the job (GET), show the new status, and only
+            offer the action again if it is still valid. It never retries blindly.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1140,6 +1269,8 @@ paths:
     post:
       tags: [Reviews]
       operationId: createReview
+      x-roles: [CUSTOMER]
+      x-srs: [FR-REV-01, FR-REV-02, BR-11]
       summary: Rate a COMPLETED request once (FR-REV-01, BR-11)
       x-release: B
       requestBody:
@@ -1154,6 +1285,7 @@ paths:
                 rating: { type: integer, minimum: 1, maximum: 5 }
                 comment: { type: string, maxLength: 1000 }
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
           content:
@@ -1178,6 +1310,8 @@ paths:
     post:
       tags: [Notifications]
       operationId: registerDevice
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-NOTIF-03]
       summary: Register this phone's FCM token after login (FR-NOTIF-03)
       x-release: B
       requestBody:
@@ -1192,7 +1326,10 @@ paths:
                 platform: { type: string, enum: [ANDROID, IOS] }
       responses:
         '201':
-          description: Registered (or refreshed if already known)
+          description: |
+            Registered (or refreshed if this token is already known for this account). `deviceId` is a
+            random, unpredictable UUID. The FCM token itself is only ever sent in this request body:
+            it never appears in a URL, is never returned, and is never written to logs.
           content:
             application/json:
               schema:
@@ -1206,7 +1343,10 @@ paths:
     delete:
       tags: [Notifications]
       operationId: unregisterDevice
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-NOTIF-03]
       summary: Remove this phone's FCM token (on logout)
+      description: Only a device registered to the **logged-in account** can be removed; any other id returns `404`.
       x-release: B
       parameters:
         - name: deviceId
@@ -1222,6 +1362,8 @@ paths:
     get:
       tags: [Notifications]
       operationId: listMyNotifications
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-NOTIF-02]
       summary: My in-app notifications, newest first (FR-NOTIF-02)
       x-release: B
       parameters:
@@ -1250,6 +1392,8 @@ paths:
     patch:
       tags: [Notifications]
       operationId: markNotificationRead
+      x-roles: [CUSTOMER, PROVIDER]
+      x-srs: [FR-NOTIF-02]
       summary: Mark one of my notifications as read
       x-release: B
       parameters:
@@ -1378,7 +1522,7 @@ components:
         code: { $ref: '#/components/schemas/ErrorCode' }
         errors:
           type: array
-          description: Field errors (only for VALIDATION_ERROR)
+          description: Field errors (VALIDATION_ERROR) or missing items (PROFILE_INCOMPLETE)
           items:
             type: object
             required: [field, message]
@@ -1389,6 +1533,12 @@ components:
           type: string
           format: uuid
           description: Only for ACTIVE_REQUEST_EXISTS
+        currentStatus:
+          type: string
+          description: Only for STALE_VERSION and ILLEGAL_TRANSITION - the status now stored
+        currentVersion:
+          type: integer
+          description: Only for STALE_VERSION - the version now stored
         traceId: { type: string, description: Request id for support (also in logs) }
     PageMeta:
       type: object
@@ -1685,7 +1835,10 @@ components:
                 accuracyM: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
         locationNote: { type: [string, 'null'], maxLength: 200 }
         selectedProviderId: { type: string, format: uuid }
-        autoFallback: { type: boolean, default: true }
+        autoFallback:
+          type: boolean
+          default: true
+          description: '`false` = only the selected provider is tried (stored as max attempts = 1)'
     CurrentAttempt:
       type: object
       required: [attemptNo, status, expiresAt]
@@ -1828,7 +1981,12 @@ components:
         id: { type: string, format: uuid }
         rating: { type: integer, minimum: 1, maximum: 5 }
         comment: { type: [string, 'null'] }
-        authorFirstName: { type: [string, 'null'], description: 'First name only, or null if the account was deleted' }
+        authorFirstName:
+          type: [string, 'null']
+          maxLength: 40
+          description: |
+            First word of the author's name only, or null if the account was deleted (FR-REV-05).
+            The author's full name, email, phone and id are never included in any public response.
         createdAt: { type: string, format: date-time }
     Notification:
       type: object
@@ -1837,7 +1995,7 @@ components:
         id: { type: string, format: uuid, description: Also sent in the push; the app ignores duplicates }
         type:
           type: string
-          enum: [OFFER_CREATED, OFFER_WITHDRAWN, REQUEST_ACCEPTED, REQUEST_STATUS_CHANGED, REQUEST_FALLBACK, REQUEST_CLOSED, REQUEST_CANCELLED, PROVIDER_APPROVED, PROVIDER_REJECTED, PROVIDER_SUSPENDED]
+          enum: [OFFER_CREATED, OFFER_WITHDRAWN, REQUEST_ACCEPTED, REQUEST_STATUS_CHANGED, REQUEST_FALLBACK, REQUEST_CLOSED, REQUEST_CANCELLED, PROVIDER_APPROVED, PROVIDER_REJECTED, PROVIDER_SUSPENDED, PASSWORD_CHANGED]
         title: { type: string }
         body: { type: string }
         data:

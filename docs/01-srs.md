@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/01-srs.md` |
-| **Version** | **1.0.2, approved** (Q1–Q8 resolved 2026-12-08; database decisions 2026-12-09) |
+| **Version** | **1.0.3, approved** (Q1–Q8 2026-12-08; database and API decisions 2026-12-09) |
 | **Date** | 2026-12-08 |
 | **Based on** | `docs/00-project-plan.md` v0.3 (decisions D1–D9) |
 | **Status** | Baseline for M1–M12. Changes are recorded in the change log below |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.0.3 | 2026-12-09 | From API decisions API-6/API-7: FR-AUTH-12 security notification on password change or reset; FR-REV-05 reviews show the author's first name only |
 | 1.0.2 | 2026-12-09 | From database decisions DB-A/E/G: FR-PROV-11 provider capacity, BR-14, BR-02 extended, Section 6.2 retention replaced by the detailed policy in `docs/03-database.md` §8 |
 | 1.0.1 | 2026-12-08 | FR-ASSIST-11 clarified: no cancellation after the provider has arrived (matches the plan's state machine) |
 | 1.0 | 2026-12-08 | Product-owner decisions Q1–Q8 applied: password reset in MVP-B; discovery without an account; providers editable while pending; provisional retention; 18+; phone numbers in results; Colombo launch; 6-tap target |
@@ -119,6 +120,7 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 | FR-AUTH-09 | Phone number verification by SMS OTP. | L |
 | FR-AUTH-10 | Registration **shall** require the user to confirm they are **18 or older** and to accept the terms of use and privacy policy. The date and version of acceptance **shall** be stored. The age rule is subject to legal review before launch (Q5). | A |
 | FR-AUTH-11 | Logging in **shall not** be required for discovery (Section 3.6). It **shall** be required for vehicles, assistance requests, reviews, notifications and all provider and admin functions (Q2). | A |
+| FR-AUTH-12 | After a password **change** or **reset**, the system **shall** end every other session immediately (the device that made the change stays logged in) and **shall** send the user a security notification ("Your password was changed"): in-app/push, plus email once the email service is available. | A (notification: B) |
 
 ### 3.2 User profile (USER)
 
@@ -218,6 +220,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | FR-REV-02 | A provider's average rating and review count **shall** be updated after each review and shown in search and on the provider's page. | B |
 | FR-REV-03 | Admins **shall** be able to hide inappropriate reviews. Hidden reviews don't count towards the average. | B |
 | FR-REV-04 | Users reporting reviews. | L |
+| FR-REV-05 | Public reviews **shall** show only the author's **first name** (or nothing if the account was deleted), never their full name, email, phone number or account id. | B |
 
 ### 3.10 Administration (ADMIN), on the web
 
