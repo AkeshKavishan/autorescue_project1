@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/uml/activity-diagrams.md` |
-| **Version** | 0.1, **draft for review** |
+| **Version** | **1.0, approved** 2026-12-09 |
 | **Date** | 2026-12-08 |
 | **Based on** | `docs/01-srs.md` v1.0, `docs/uml/use-cases.md` v1.0 |
 
@@ -294,7 +294,10 @@ flowchart TD
 
 ---
 
-## Review points
+## Review outcome (2026-12-09)
+
+All four points below were approved by the product owner.
+
 
 1. **AD-01:** a provider goes straight to "Create business profile" after registering. Agree?
 2. **AD-05:** a customer with **no saved vehicle** can add one quickly inside the emergency flow, instead of being sent away. This adds taps, but only for first-time users.
