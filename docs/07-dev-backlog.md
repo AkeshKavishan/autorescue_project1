@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/07-dev-backlog.md` |
-| **Version** | 1.1, **approved at M1 sign-off** (R-1, R-4) |
+| **Version** | 1.2 (1.1 approved at M1 sign-off; 1.2 records progress and the Spring Boot 4.2 decision D10) |
 | **Date** | 2026-12-09 |
 | **Built from** | Plan v0.9 §7 · SRS v1.0.5 · architecture v1.4 · database v1.2 · API v1.2 · state machines v1.0 · UI v1.0 · emergency-journey test v1.0 |
 
@@ -13,6 +13,13 @@
 > **How to read it.** Each task has an ID `M<milestone>-<area>-<nn>`, what it depends on, an estimate in hours, the requirements or decisions it implements, and **"Done when"**: the check that proves it is finished. Estimates are planning guesses at about 15–20 h per week (17.5 h used for the week figures). Nothing here starts until you approve M1. Tasks marked **needs your approval** involve installs, costs or publishing.
 
 Areas: BE backend · DB database · AU auth · CAT catalogue · VEH vehicles · PRV providers · DSC discovery · ADM admin web · UI/APP Flutter · OFF offline · REQ requests · NOT notifications · REV reviews · SEC security · OPS operations · TST tests · DOC docs · DATA/BRD/STR launch data, brand, store · ENV tooling · PRF performance · REL release.
+
+## Progress
+
+| Task | Status | Evidence |
+|---|---|---|
+| M2-BE-01 | ✅ Done 2026-12-09 | `mvnw verify` BUILD SUCCESS on the owner's PC: 4 tests, 0 failures (`AutoRescueApplicationTests` 1, `ModuleStructureTest` 3); `target/autorescue-backend-0.0.1-SNAPSHOT.jar` built with Spring Boot 4.2.0 |
+| M2-BE-02 | ⏳ Next | |
 
 ## Definition of Done (every task)
 
@@ -55,7 +62,7 @@ Google's closed-testing period in M12 adds calendar time that isn't work time.
 
 | ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
 |---|---|---|---|---|---|---|
-| M2-BE-01 | P1 | Create Spring Boot 3 project (Java 21, Maven Wrapper), package-by-feature skeleton for the 10 modules | — | 4 | ADR-01, arch §4 | `./mvnw verify` green; module folders match arch §4 |
+| M2-BE-01 | P1 | ✅ **Done 2026-12-09.** Create Spring Boot **4.2** project (Java 21, Maven Wrapper; D10), package-by-feature skeleton for the **11 feature modules + `common`** | — | 4 | ADR-01, arch §4 | `./mvnw verify` green; module folders match arch §4 (`ModuleStructureTest`) |
 | M2-BE-02 | P1 | ArchUnit rules: module boundaries, api→application→domain→infra direction, no cycles | M2-BE-01 | 4 | arch §4.2 | ArchUnit test fails on a planted violation, passes on clean code |
 | M2-DB-01 | P1 | Flyway V1 from `03-database-schema-draft.sql` v1.2 (26 tables, triggers, views, seeds incl. LK emergency numbers) | M2-BE-01 | 6 | DB v1.2 | Migration runs on empty PostGIS 17-3.5; schema diff vs draft = 0 |
 | M2-DB-02 | P1 | Port the 47 + UI-7 database tests to JUnit + Testcontainers (postgis/postgis:17-3.5) | M2-DB-01 | 10 | DB §9, SM §9.2 | All DB tests pass in CI; capacity, retention, anonymisation and emergency-not-empty triggers covered |

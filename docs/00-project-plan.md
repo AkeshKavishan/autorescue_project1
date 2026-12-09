@@ -1,6 +1,6 @@
-# AutoRescue — Project Plan & Architecture (v1.0)
+# AutoRescue — Project Plan & Architecture (v1.1)
 
-> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **Next: M2, which starts only after the owner confirms the GitHub push.**
+> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 done (Spring Boot 4.2.0 skeleton); next M2-BE-02. Task-level progress: `docs/07-dev-backlog.md` → Progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
 > Last updated: 2026-12-09
 
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v1.1 | 2026-12-09 | M2 started. **D10: Spring Boot 4.2.0** (replaces the backlog's "Spring Boot 3": 3.5 left free support on 30 Jun 2026). M2-BE-01 done: backend skeleton with 11 feature modules + `common`, 4 tests green |
 | v1.0 | 2026-12-09 | **M1 completed.** R-1: full scope kept, planning estimate **28–31 weeks** at ~17.5 h/week (548 task hours). R-2/R-3: design system, mockups and logo approved subject to a final visual and branding review in M8. R-4: SRS 1.0.5 and backlog 1.1 (79 tasks with priorities) approved. R-5: M2 starts after sign-off and a confirmed push. Sign-off report: `docs/09-m1-signoff.md` |
 | v0.9 | 2026-12-09 | M1 steps 9–10 done, waiting for final M1 approval: UI v1.0 (UI-1…UI-7 applied), design system, logo, 18 clickable mockups + dark/offline boards, emergency-journey test (22 scenarios, 3 gaps fixed), development backlog M2–M12 (79 tasks, ~548 h). SRS v1.0.5, architecture v1.4, database v1.2, API v1.2 (emergency and support contacts). Review package: `docs/08-m1-review.md` |
 | v0.8 | 2026-12-09 | State machines v1.0 approved (SM-1…SM-5 with conditions): suspension handling with replacement requests and support interventions, no backward steps, provider-only completion. Database v1.1, API v1.1, SRS v1.0.4, architecture v1.3 aligned; 47 database tests incl. suspension-versus-acceptance races |
@@ -840,6 +841,14 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 
 ---
 
+## 10c. M2 — Backend foundation: 🔄 IN PROGRESS
+
+| Task | What | Status |
+|---|---|---|
+| M2-BE-01 | Spring Boot 4.2.0 project, Maven Wrapper, 11 feature modules + `common`, `ModuleStructureTest` | ✅ 2026-12-09 |
+| M2-BE-02 | ArchUnit module rules | ⏳ Next |
+| M2-DB-01 … M2-DOC-01 | See `docs/07-dev-backlog.md` | ⏳ |
+
 ## M1 sign-off decisions (2026-12-09)
 
 | # | Decision | Final detail |
@@ -863,3 +872,4 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 | D7 | Backend build | Java 21 + Spring Boot + **Maven** (wrapper) |
 | D8 | Request status | `EXPIRED` = overall request expiry passed without acceptance. A single provider not responding = attempt `TIMED_OUT`. Full request and attempt history is kept |
 | D9 | Mobile toolchain timing | Flutter SDK, Android Studio, Android SDK and emulator are installed at the start of M8, not in M0, because M1–M7 don't need them (added 2026-12-08) |
+| D10 | Spring Boot version | **Spring Boot 4.2.0** (latest stable, released 2026-11-19), not 3.x: Spring Boot 3.5 free support ended 2026-06-30, and the 4.2 line is expected to be supported past launch. Patch upgrades (4.2.x) are applied as they come; never a SNAPSHOT/milestone version (added 2026-12-09) |
