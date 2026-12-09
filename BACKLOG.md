@@ -3,6 +3,7 @@
 New ideas go here instead of into the MVP. Review this list after MVP-B ships.
 
 ## Assistance
+- Customer confirmation of job completion (SM-4)
 - Limit on simultaneous active jobs per provider (if needed; database decision DB-A)
 - Split operating hours per day (e.g. lunch break; DB-B)
 - Broadcast a request to several providers at once (first-to-accept wins)

@@ -3,14 +3,15 @@
 | | |
 |---|---|
 | **Document** | `docs/03-database.md` (+ `docs/03-database-schema-draft.sql`) |
-| **Version** | **1.0, approved** 2026-12-09 (DB-A…DB-G with conditions) |
+| **Version** | **1.1, approved** 2026-12-09 (DB-A…DB-G; SM-1 additions) |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · architecture v1.0 |
-| **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **37 tests passed**, including a real two-session race on provider capacity (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
+| **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **47 tests passed**, including real two-session races on provider capacity and on suspension versus acceptance (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.1 | 2026-12-09 | SM-1: three admin/support close reasons, replacement-request link, support-intervention flag, capacity trigger refuses non-APPROVED providers (§5.6); 10 more tests (§9) |
 | 1.0 | 2026-12-09 | DB-A provider capacity (§5.4) · DB-D derived statistics with triggers and reconciliation (§5.5) · DB-E/DB-G data classification, retention and anonymisation (§8) · re-validated: 37 tests (§9) |
 | 0.1 | 2026-12-09 | First draft |
 
@@ -303,7 +304,10 @@ erDiagram
     uuid assigned_provider_id FK "NULL until accepted"
     boolean auto_fallback
     varchar status "9 values, see state machine"
-    varchar close_reason "NO_ELIGIBLE_PROVIDER | MAX_ATTEMPTS | ..."
+    varchar close_reason "NO_ELIGIBLE_PROVIDER | MAX_ATTEMPTS | ... | CANCELLED_BY_ADMIN | REASSIGNED_BY_ADMIN | CLOSED_BY_SUPPORT"
+    uuid replaces_request_id FK "SM-1 replacement link, UK"
+    varchar intervention_status "NONE | OPEN | RESOLVED"
+    varchar intervention_reason "PROVIDER_SUSPENDED | CUSTOMER_SUSPENDED"
     varchar cancel_reason
     int attempt_timeout_seconds "snapshot: 120"
     smallint max_attempts "snapshot: 5"
@@ -522,6 +526,22 @@ Tested by deliberately corrupting a counter: detected and corrected (§9, tests 
 
 > **Retention and statistics:** when old records are deleted under the retention policy (§8), the same triggers subtract them. The statistics therefore always describe the records that still exist, roughly the **last 3 years**, which is also fairer to providers who have improved.
 
+### 5.6 Suspension and support interventions (SM-1)
+
+**In plain words:** when an admin suspends an account, the database helps make sure **no customer is left without help** and **no suspended provider can take a job**.
+
+| Addition | Purpose |
+|---|---|
+| Close reason `CANCELLED_BY_ADMIN` | An **unaccepted** request of a suspended customer was cancelled |
+| Close reason `REASSIGNED_BY_ADMIN` | An **accepted** job was moved to a replacement request (provider suspended, or a support decision) |
+| Close reason `CLOSED_BY_SUPPORT` | An **ongoing** job was completed or cancelled by a support decision |
+| `replaces_request_id` (unique) | Links a replacement request to the one it replaces. At most one replacement each |
+| `intervention_status` (`NONE`/`OPEN`/`RESOLVED`), `intervention_reason`, opened and resolved times | Marks an ongoing job that support must handle instead of the system cancelling it. A `CHECK` keeps the fields consistent |
+| Capacity trigger: **only `APPROVED` providers** can gain a job | Even if a suspension and an acceptance happen at the same instant, the database refuses a job for a suspended provider (`PROVIDER_NOT_ACTIVE`). Tested in both orders with two real sessions |
+| Index on open interventions | The admin website's "Needs support" queue |
+
+The full rules (what happens in each state) are in `docs/04-request-state-machine.md` §3.2.
+
 ---
 
 ## 6. Timeouts and expiry in the data
@@ -683,6 +703,8 @@ The complete schema (`docs/03-database-schema-draft.sql`) was created in an empt
 | 36 | DB-G: an **approved** provider without a phone | ✅ refused |
 | 37 | Documented search query (§7) with Colombo data | ✅ Borella 3.7 km, Nugegoda 8.8 km, Kandy excluded |
 
+**Added for v1.1 (SM-1):** tests 38–47 (provider suspension across offer, ACCEPTED and ON_THE_WAY in one transaction; suspended provider can't accept; one replacement only; intervention consistency; support reassignment; admin history needs the admin id; customer suspension; **suspension-versus-acceptance race in both orders**; statistics still reconcile). Details in `docs/04-request-state-machine.md` §9.2. All 37 earlier tests were re-run on the v1.1 schema and pass.
+
 These tests become automated **Testcontainers** tests (with the real `postgis/postgis:17-3.5` image) in M2–M9 (ADR-16).
 
 ---
@@ -721,6 +743,7 @@ Each migration is tested by Testcontainers before it's committed. Migrations are
 | DB-A capacity, race-safe | §5.4, tests 20–24 | ✅ |
 | DB-D derived vs authoritative, no double counting, reconciliation | §5.5, tests 25–30 | ✅ |
 | DB-E / DB-G retention, classification, anonymisation | §8, tests 31–36 | ✅ |
+| SM-1 suspension, replacement, interventions, race-safe | §5.6, tests 38–47 | ✅ |
 | Retention (SRS 6.2, provisional; updated to match §8.2 in SRS v1.0.2) | §8.2, `RetentionJob` | ✅ |
 
 **Conflicts found:** none. **Improvement found by testing:** the index-friendly radius condition (§7).

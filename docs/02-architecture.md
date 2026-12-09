@@ -3,13 +3,14 @@
 | | |
 |---|---|
 | **Document** | `docs/02-architecture.md` |
-| **Version** | **1.2, approved** 2026-12-09 |
+| **Version** | **1.3, approved** 2026-12-09 |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.3 | 2026-12-09 | SM-1: `admin` module orchestrates suspensions (one transaction, using `assistance` services) and the support-intervention queue; capacity trigger refuses non-approved providers (§5.2) |
 | 1.2 | 2026-12-09 | §5.9: the device changing its password stays logged in; security notification (API-7, FR-AUTH-12) |
 | 1.1 | 2026-12-09 | Aligned with database design v1.0: provider capacity in the safety layers (§5.2), `ReconciliationJob` (§5.4), error code `PROVIDER_AT_CAPACITY` (§5.5) |
 | 1.0 | 2026-12-09 | Approved with conditions on rate limiting (§5.8), session revocation and admin security (§5.9), and provider-independent, cost-conscious hosting (§7, ADR-14) |
@@ -173,7 +174,7 @@ flowchart TB
 | `assistance` | assistance_requests, assistance_request_attempts, request_status_history | Request and attempt state machines, offer-next, timeouts | FR-ASSIST-*, BR-03…13 |
 | `review` | reviews | Reviews, rating aggregates | FR-REV-* |
 | `notification` | notifications, device_tokens, outbox_messages | In-app inbox, outbox, FCM and email dispatch | FR-NOTIF-* |
-| `admin` | admin_audit_log | Admin use cases, audit | FR-ADMIN-* |
+| `admin` | admin_audit_log | Admin use cases, audit, **suspension orchestration** (one transaction: account → offers → accepted jobs → interventions, via `assistance` services) and the **support-intervention queue** (SM-1, SM-3) | FR-ADMIN-* |
 | `storage` | — (files) | Save and read private files | FR-PROV-06, NFR-SEC-07 |
 
 > **Read-only exception:** `discovery` runs its PostGIS search query directly against the `provider` and `catalog` tables, for speed. It never writes to them. This exception is listed in the ArchUnit rules on purpose.
@@ -240,7 +241,7 @@ UPDATE assistance_request_attempts
 | **Partial unique index:** one `OFFERED` attempt per request | Two providers offered at once (BR-07) |
 | **UNIQUE (request_id, provider_id)** | Offering the same provider twice (BR-07) |
 | **UNIQUE (customer_id, idempotency_key)** | Duplicates from retries (FR-ASSIST-13) |
-| **Capacity check** `CHECK (active_jobs <= max_concurrent_jobs)`, with `active_jobs` kept by a trigger | A provider being assigned more simultaneous jobs than their capacity, even when two acceptances race (DB-A) |
+| **Capacity check** `CHECK (active_jobs <= max_concurrent_jobs)`, with `active_jobs` kept by a trigger that also refuses providers that aren't `APPROVED` | A provider being assigned more simultaneous jobs than their capacity, or **any job after suspension**, even when actions race (DB-A, SM-1) |
 | **`SELECT … FOR UPDATE SKIP LOCKED`** in schedulers | Two scheduler runs (or two instances) handling the same row |
 
 The allowed transitions themselves are defined **once**, in the `domain` package of `assistance`, as a table of *(from → to, allowed actor)*. Every change goes through it. Full table in `docs/04-request-state-machine.md` (step 8).

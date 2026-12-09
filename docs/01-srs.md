@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/01-srs.md` |
-| **Version** | **1.0.3, approved** (Q1–Q8 2026-12-08; database and API decisions 2026-12-09) |
+| **Version** | **1.0.4, approved** (Q1–Q8 2026-12-08; database, API and state-machine decisions 2026-12-09) |
 | **Date** | 2026-12-08 |
 | **Based on** | `docs/00-project-plan.md` v0.3 (decisions D1–D9) |
 | **Status** | Baseline for M1–M12. Changes are recorded in the change log below |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.0.4 | 2026-12-09 | From state-machine decisions SM-1…SM-5: FR-ADMIN-08 suspension effects, FR-ADMIN-09 support interventions and audited corrections, FR-ASSIST-17 customer informed of reassignment or intervention, BR-15 suspension rules, BR-16 no backward steps, FR-PROV-05 clarified |
 | 1.0.3 | 2026-12-09 | From API decisions API-6/API-7: FR-AUTH-12 security notification on password change or reset; FR-REV-05 reviews show the author's first name only |
 | 1.0.2 | 2026-12-09 | From database decisions DB-A/E/G: FR-PROV-11 provider capacity, BR-14, BR-02 extended, Section 6.2 retention replaced by the detailed policy in `docs/03-database.md` §8 |
 | 1.0.1 | 2026-12-08 | FR-ASSIST-11 clarified: no cancellation after the provider has arrived (matches the plan's state machine) |
@@ -158,7 +159,7 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 | FR-PROV-02 | A provider **shall** be able to choose the services they offer from the catalogue. | A |
 | FR-PROV-03 | A provider **shall** be able to declare vehicle compatibility as category + fuel type pairs, where "all fuel types" is allowed (for example "vans, all fuel types" or "cars, electric only"). | A |
 | FR-PROV-04 | A provider **shall** be able to set weekly operating hours per day, including closed days and 24-hour days. | A |
-| FR-PROV-05 | A provider **shall** be able to switch **"accepting requests"** on and off at any time. | A |
+| FR-PROV-05 | A provider **shall** be able to switch **"accepting requests"** on and off at any time. Switching off stops **new** offers immediately; an offer already sent continues until it is answered or times out (SM-5). | A |
 | FR-PROV-06 | A provider **shall** be able to upload verification documents (PDF, JPG or PNG, maximum 5 MB each). | A |
 | FR-PROV-07 | A provider **shall** see their verification status: draft, pending review, approved, rejected (with reason) or suspended. | A |
 | FR-PROV-08 | A provider **shall not** appear in any customer search until an admin has **approved** them. | A |
@@ -203,6 +204,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | FR-ASSIST-14 | When a request ends as **REJECTED** or **EXPIRED**, the customer **shall** be shown alternatives: call a provider directly from the list, widen the radius, or try again. | B |
 | FR-ASSIST-15 | A customer **shall** be able to see their past requests. A provider **shall** be able to see their past jobs. | B |
 | FR-ASSIST-16 | The emergency flow **shall** show safety guidance: move to a safe place, use hazard lights, don't attempt repairs in traffic. For accidents with injuries, it shall point to emergency numbers **first**. | B |
+| FR-ASSIST-17 | When a job is reassigned or put under a support intervention, the customer (and the provider, where relevant) **shall** be notified immediately, and the app **shall** show the replacement request or "Support is handling this job" with the support contact. | B |
 
 ### 3.8 Notifications (NOTIF)
 
@@ -233,6 +235,8 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | FR-ADMIN-05 | An admin **shall** be able to manage catalogue data: services, problem types, brands and models. | A |
 | FR-ADMIN-06 | Every admin action that changes data **shall** be recorded in an audit log (who, what, when, why). | A |
 | FR-ADMIN-07 | An admin **should** see basic statistics: counts of users, providers by status, and requests by status. | B |
+| FR-ADMIN-08 | Suspending an account **shall** take effect atomically. **Customer:** an unaccepted request is cancelled (`CANCELLED_BY_ADMIN`). **Provider:** no new offers or acceptances; open offers are withdrawn and move to the next eligible provider; an `ACCEPTED` job (provider not yet on the way) is moved to a replacement request (`REASSIGNED_BY_ADMIN`) and the customer notified immediately. Jobs already `ON_THE_WAY`, `ARRIVED` or `IN_PROGRESS` are **never silently cancelled**: a support intervention opens and the customer is notified. Every affected request is audited (BR-15). | B |
+| FR-ADMIN-09 | An admin **shall** see a queue of open support interventions and resolve each one by reassigning, closing as completed, cancelling, or **correcting a status** (including a backward correction). A reason is required, and an audit entry and history row are written (SM-3). | B |
 
 ---
 
@@ -254,6 +258,8 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | BR-12 | Every request status change is recorded with time, actor (customer, provider or system) and reason. Every attempt is recorded with offer time, response time and outcome. |
 | BR-13 | Providers appear in discovery only while **APPROVED**. Suspension hides them immediately, and any open offer to them is withdrawn. |
 | BR-14 | A provider's accepted, unfinished jobs (`ACCEPTED`, `ON_THE_WAY`, `ARRIVED`, `IN_PROGRESS`) **never exceed** their capacity, even when acceptances happen at the same moment. An acceptance that would exceed it is refused with `PROVIDER_AT_CAPACITY`, the offer is withdrawn, and the request moves to the next provider immediately. |
+| BR-15 | Suspension rules (FR-ADMIN-08) are applied in **one transaction**. A suspended provider can **never** be assigned a job, even if a suspension and an acceptance happen at the same moment (database-enforced). |
+| BR-16 | Request statuses **never move backwards** through customer or provider actions. Only the provider marks a job `COMPLETED` (customer confirmation is a future enhancement). Mistakes are corrected only by an admin through the audited support process (FR-ADMIN-09). |
 
 ---
 

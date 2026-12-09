@@ -3,16 +3,20 @@
 | | |
 |---|---|
 | **Document** | `docs/04-request-state-machine.md` |
-| **Version** | 0.1, **draft for review** |
+| **Version** | **1.0, approved** 2026-12-09 (SM-1…SM-5 with conditions) |
 | **Date** | 2026-12-09 |
-| **Consistent with** | SRS v1.0.3 (BR-03…14, FR-ASSIST-*) · activity diagram AD-06/07 · sequence diagrams SD-05…09 v1.1 · architecture v1.2 (ADR-06) · database v1.0 · API v1.0 |
-| **Validated** | The transition tables were written as a machine-readable model and checked automatically against the database `CHECK` lists, the API enums and the approved diagrams (§9) |
+| **Consistent with** | SRS v1.0.4 · activity diagrams AD-06/07 · sequence diagrams SD-05…09 v1.1 · architecture v1.3 · database v1.1 · API v1.1 |
+| **Validated** | The tables are a machine-readable model, checked automatically against the database, the API and the approved diagrams. The suspension rules were tested on a real PostGIS database, including **two-session races in both orders** (§9) |
 
-> **What is a state machine?** An assistance request is always in exactly one **state** (for example `PENDING` or `ARRIVED`). A **transition** is a move from one state to another (for example `ARRIVED` → `IN_PROGRESS`). The state machine is the complete list of allowed moves: who may make each one, what must be true first (**guards**), and what happens as a result (**effects**). **Anything not in the list is refused.** This one table drives the backend code (ADR-06), the tests in M9, and the buttons the app shows: a button appears only if its transition is allowed.
+### Change log
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 2026-12-09 | SM-1 suspension and support interventions (§3.2), SM-2…SM-5 confirmed, re-validated |
+| 0.1 | 2026-12-09 | First draft |
 
-There are **two linked state machines**:
-- the **request** (the customer's breakdown, 9 states);
-- the **attempt** (one offer to one provider, 5 states). A request has one or more attempts, one at a time.
+> **What is a state machine?** An assistance request is always in exactly one **state** (for example `PENDING` or `ARRIVED`). A **transition** is a move from one state to another. This document is the complete list of allowed moves: who may make each one, what must be true first (**guards**), and what happens as a result (**effects**). **Anything not in the list is refused.** It drives the backend code (ADR-06), the M9 tests, and the app's buttons: a button appears only if its move is allowed.
+
+There are **two linked state machines**: the **request** (the customer's breakdown, 9 states) and the **attempt** (one offer to one provider, 5 states). A request has one or more attempts, one at a time.
 
 ---
 
@@ -20,19 +24,21 @@ There are **two linked state machines**:
 
 ### 1.1 Request states
 
-| State | Meaning | Active? | Final? | Who is waiting for whom |
-|---|---|---|---|---|
-| `PENDING` | Looking for a provider: one offer open at a time | ✅ | | Customer waits for the current provider (≤ 2 min each, ≤ 15 min total) |
-| `ACCEPTED` | A provider took the job | ✅ | | Customer waits for the provider to set off |
-| `ON_THE_WAY` | Provider travelling | ✅ | | Customer waits |
-| `ARRIVED` | Provider at the vehicle | ✅ | | Work about to start |
-| `IN_PROGRESS` | Work under way (roadside or at the workshop) | ✅ | | — |
-| `COMPLETED` | Job done | | ✅ | Customer may review (BR-11) |
-| `REJECTED` | No provider could take it, before the deadline (BR-05) | | ✅ | Customer shown alternatives |
-| `EXPIRED` | 15 minutes passed without acceptance (BR-04) | | ✅ | Customer shown alternatives |
-| `CANCELLED` | Cancelled by the customer, the provider, or (proposed SM-1) an admin | | ✅ | — |
+| State | Meaning | Active? | Final? |
+|---|---|---|---|
+| `PENDING` | Looking for a provider: one offer open at a time (≤ 2 min each, ≤ 15 min total) | ✅ | |
+| `ACCEPTED` | A provider took the job | ✅ | |
+| `ON_THE_WAY` | Provider travelling | ✅ | |
+| `ARRIVED` | Provider at the vehicle | ✅ | |
+| `IN_PROGRESS` | Work under way (roadside or at the workshop) | ✅ | |
+| `COMPLETED` | Job done (by the provider, or closed by support) | | ✅ |
+| `REJECTED` | No provider could take it before the deadline (BR-05) | | ✅ |
+| `EXPIRED` | 15 minutes passed without acceptance (BR-04) | | ✅ |
+| `CANCELLED` | Cancelled by the customer, the provider, or an admin or support decision | | ✅ |
 
 "Active" states count for **one active request per customer** (BR-09). `ACCEPTED`…`IN_PROGRESS` also count towards the **provider's capacity** (BR-14).
+
+**Support intervention** is a **flag on the request, not a state** (`intervention_status`: `NONE` → `OPEN` → `RESOLVED`). It marks an ongoing job that support must handle (§3.2). While it's `OPEN`, the customer and provider apps show "Support is handling this job" with the support contact, and the job stays in its current state until an admin decides.
 
 ### 1.2 Attempt (offer) states
 
@@ -42,13 +48,13 @@ There are **two linked state machines**:
 | `ACCEPTED` | Provider accepted | ✅ | ✅ accepted |
 | `REJECTED` | Provider declined | ✅ | ✅ rejected |
 | `TIMED_OUT` | No answer within the deadline | ✅ | ✅ timed out |
-| `WITHDRAWN` | Ended for a reason **not** the provider's fault: the request was cancelled or expired, the provider was suspended, or the provider was at capacity | ✅ | ❌ not counted |
+| `WITHDRAWN` | Ended for a reason **not** the provider's fault: request cancelled or expired, provider suspended or at capacity | ✅ | ❌ not counted |
 
 ---
 
 ## 2. Diagrams
 
-### 2.1 Request
+### 2.1 Request: customer, provider and system moves
 
 ```mermaid
 stateDiagram-v2
@@ -62,23 +68,40 @@ stateDiagram-v2
   ACCEPTED --> IN_PROGRESS: R9 provider (workshop job)
   ON_THE_WAY --> ARRIVED: R10 provider
   ARRIVED --> IN_PROGRESS: R11 provider
-  IN_PROGRESS --> COMPLETED: R12 provider
+  IN_PROGRESS --> COMPLETED: R12 provider only (SM-4)
   ACCEPTED --> CANCELLED: R13 customer / R14 provider (reason)
   ON_THE_WAY --> CANCELLED: R15 customer / R16 provider (reason)
-  ARRIVED --> CANCELLED: R18 admin only (proposed SM-1)
-  IN_PROGRESS --> CANCELLED: R18 admin only (proposed SM-1)
   COMPLETED --> [*]
   REJECTED --> [*]
   EXPIRED --> [*]
   CANCELLED --> [*]
 ```
 
-### 2.2 Attempt
+No move goes backwards (SM-3), and nobody can cancel after `ARRIVED`. Those cases go to support (§2.2).
+
+### 2.2 Request: admin and support moves (SM-1, SM-3)
 
 ```mermaid
 stateDiagram-v2
-  [*] --> OFFERED: A1 created by R1 or R2
-  OFFERED --> ACCEPTED: A2 provider accepts in time, capacity free
+  PENDING --> CANCELLED: R17 customer suspended (CANCELLED_BY_ADMIN)
+  ACCEPTED --> CANCELLED: R18 provider suspended (REASSIGNED_BY_ADMIN)
+  CANCELLED --> NEW_PENDING: R19 replacement request created
+  ON_THE_WAY --> SUPPORT: provider or customer suspended, intervention OPEN (no status change)
+  SUPPORT --> CANCELLED: S1 reassign (REASSIGNED_BY_ADMIN) + R19, or S3 cancel (CLOSED_BY_SUPPORT)
+  SUPPORT --> COMPLETED: S2 close as completed (CLOSED_BY_SUPPORT)
+  SUPPORT --> ON_THE_WAY: S4 correction to an earlier status (audited)
+  note right of SUPPORT
+    SUPPORT = the job keeps its state (ON_THE_WAY, ARRIVED or IN_PROGRESS)
+    with intervention_status OPEN until an admin decides
+  end note
+```
+
+### 2.3 Attempt
+
+```mermaid
+stateDiagram-v2
+  [*] --> OFFERED: A1 created by R1, R2 or R19
+  OFFERED --> ACCEPTED: A2 provider accepts in time, capacity free, provider APPROVED
   OFFERED --> REJECTED: A3 provider declines
   OFFERED --> TIMED_OUT: A4 deadline passed
   OFFERED --> WITHDRAWN: A5 cancelled, expired, suspended or at capacity
@@ -90,7 +113,9 @@ stateDiagram-v2
 
 ---
 
-## 3. Request transition table
+## 3. Request transition tables
+
+### 3.1 Customer, provider and system moves
 
 Every allowed move. **Anything else returns `409 ILLEGAL_TRANSITION`** (or the more specific code in §6).
 
@@ -112,10 +137,35 @@ Every allowed move. **Anything else returns `409 ILLEGAL_TRANSITION`** (or the m
 | **R14** | ACCEPTED | **CANCELLED** | Provider (assigned) | POST …/cancel | assigned provider; reason required | closed_at; active_jobs−1 | CANCELLED_BY_PROVIDER | PROVIDER_CANCELLED | customer: REQUEST_CANCELLED (+ alternatives) |
 | **R15** | ON_THE_WAY | **CANCELLED** | Customer | POST …/cancel | owner; reason required | closed_at; active_jobs−1 | CANCELLED_BY_CUSTOMER | CUSTOMER_CANCELLED | provider: REQUEST_CANCELLED |
 | **R16** | ON_THE_WAY | **CANCELLED** | Provider (assigned) | POST …/cancel | assigned provider; reason required | closed_at; active_jobs−1 | CANCELLED_BY_PROVIDER | PROVIDER_CANCELLED | customer: REQUEST_CANCELLED (+ alternatives) |
-| **R17** ⚠️ SM-1 | PENDING | **CANCELLED** | Admin (suspends the customer) | admin website: suspend account | customer suspended | open attempt WITHDRAWN (REQUEST_CANCELLED) | CANCELLED_BY_ADMIN | ACCOUNT_SUSPENDED | provider: OFFER_WITHDRAWN |
-| **R18** ⚠️ SM-1 | ACCEPTED/ON_THE_WAY/ARRIVED/IN_PROGRESS | **CANCELLED** | Admin (suspends the customer or the assigned provider) | admin website: suspend account | account suspended | closed_at; active_jobs−1 | CANCELLED_BY_ADMIN | ACCOUNT_SUSPENDED | the other party: REQUEST_CANCELLED (customer gets alternatives) |
 
 **R2 is not a status change** (the request stays `PENDING`), so it writes no history row. The attempts table records it.
+
+### 3.2 Admin and support moves (SM-1, SM-3)
+
+These happen **only in the admin website**, always with a **mandatory reason**, an **audit log entry** (admin, action, reason, affected request, time) and a **history row** with actor `ADMIN`.
+
+| # | From | To | Who | Trigger | Guards (must be true) | Effects (same transaction) | `close_reason` | History `reason_code` | Notifications (via outbox) |
+|---|---|---|---|---|---|---|---|---|---|
+| **R17** | PENDING | **CANCELLED** | Admin (suspends the customer) | admin website: suspend account | customer suspended; same transaction | open attempt WITHDRAWN (A5, REQUEST_CANCELLED); audit | CANCELLED_BY_ADMIN | ACCOUNT_SUSPENDED | provider: OFFER_WITHDRAWN |
+| **R18** | ACCEPTED | **CANCELLED** | Admin (suspends the assigned provider) | admin website: suspend provider | provider suspended; job not yet ON_THE_WAY | active_jobs−1; **replacement request** created (R19); audit | REASSIGNED_BY_ADMIN | REASSIGNED | customer: REQUEST_REASSIGNED |
+| **R19** | (new) | **PENDING** | System (for the admin) | created by R18 or S1 | old request closed in the same transaction; same customer, vehicle, problem, location; fresh 15 min / 2 min / 5 attempts; replaces_request_id = old | offered to the next eligible provider (offer-next) | — | REPLACEMENT_CREATED | provider: OFFER_CREATED |
+| **S1** | ON_THE_WAY/ARRIVED/IN_PROGRESS | **CANCELLED** | Admin (support decision) | admin website: resolve intervention → Reassign | intervention OPEN; reason required | active_jobs−1; intervention RESOLVED; replacement request (R19); audit | REASSIGNED_BY_ADMIN | REASSIGNED | customer: REQUEST_REASSIGNED; provider: REQUEST_CANCELLED |
+| **S2** | ON_THE_WAY/ARRIVED/IN_PROGRESS | **COMPLETED** | Admin (support decision) | admin website: resolve intervention → Close as completed | intervention OPEN or a support case; reason required | active_jobs−1; intervention RESOLVED; review allowed; audit | CLOSED_BY_SUPPORT | SUPPORT_CLOSED | customer and provider: REQUEST_STATUS_CHANGED |
+| **S3** | ACCEPTED/ON_THE_WAY/ARRIVED/IN_PROGRESS | **CANCELLED** | Admin (support decision) | admin website: resolve → Cancel | reason required | active_jobs−1; intervention RESOLVED; audit | CLOSED_BY_SUPPORT | SUPPORT_CANCELLED | customer and provider: REQUEST_CANCELLED |
+| **S4** | ON_THE_WAY/ARRIVED/IN_PROGRESS | **ACCEPTED/ON_THE_WAY/ARRIVED** | Admin (support correction, SM-3) | admin website: correct status | reason required; target is an earlier active status | history row (ADMIN, SUPPORT_CORRECTION); audit; no counters change | — | SUPPORT_CORRECTION | customer and provider: REQUEST_STATUS_CHANGED |
+
+**What a suspension does, step by step (one atomic transaction):**
+
+| Account suspended | Request or job state | What happens | Close reason |
+|---|---|---|---|
+| **Customer** | `PENDING` (not accepted) | Request cancelled; the open offer is withdrawn and the provider told | `CANCELLED_BY_ADMIN` |
+| Customer | `ACCEPTED` … `IN_PROGRESS` | **Not cancelled automatically.** Intervention `OPEN` (`CUSTOMER_SUSPENDED`); the provider is told support will contact them | Set by the support decision |
+| **Provider** | Open **offers** | Each offer `WITHDRAWN` (`PROVIDER_SUSPENDED`), then offer-next moves the request to the next eligible provider | — (request continues) |
+| Provider | `ACCEPTED` (not on the way yet) | Job closed and a **replacement request** created for the same customer (fresh timers) and offered to the next eligible provider. The customer is told immediately | `REASSIGNED_BY_ADMIN` |
+| Provider | `ON_THE_WAY`, `ARRIVED`, `IN_PROGRESS` | **Not silently cancelled.** Intervention `OPEN` (`PROVIDER_SUSPENDED`); the customer is told immediately that support is arranging help. An admin then chooses S1 (reassign), S2 (close as completed), S3 (cancel) or S4 (correct) | Set by the support decision |
+| Provider | Any | Status `SUSPENDED`: no new offers, and **cannot accept** (database-enforced, even in a race). Sessions revoked (refresh immediately, access ≤ 30 s) | — |
+
+**Why a replacement request instead of moving the job back to `PENDING`:** moving backwards would break SM-3 and blur the history. A new request gives the customer fresh 15-minute and 2-minute timers and keeps both records clean, and `replaces_request_id` links them. The customer's app simply follows the link to the new request.
 
 ---
 
@@ -136,16 +186,19 @@ Every allowed move. **Anything else returns `409 ILLEGAL_TRANSITION`** (or the m
 Whenever an open attempt ends **without** acceptance (A3 rejected, A4 timed out, or A5 withdrawn because the provider was suspended or at capacity), the system runs **offer-next** in the same transaction (SD-07):
 
 ```
-if now >= request.expires_at        → R6  EXPIRED
+if now >= request.expires_at          → R6  EXPIRED
 else if attempt_count >= max_attempts → R5  REJECTED (MAX_ATTEMPTS)
-else find best eligible provider now, excluding all already tried
+else find the best eligible provider now (APPROVED, accepting, free capacity, open, in range),
+     excluding all providers already tried for this request
      found     → R2  new attempt OFFERED (A1, AUTO_NEXT), deadline = min(now + 2 min, expires_at)
      not found → R4  REJECTED (NO_ELIGIBLE_PROVIDER)
 ```
 
-If the attempt was withdrawn **because the request itself ended** (R6 expired, R7/R17 cancelled), offer-next does **not** run.
+If the attempt was withdrawn **because the request itself ended** (R6 expired, R7 or R17 cancelled), offer-next does **not** run.
 
-**`autoFallback = false`** (the customer wants only their chosen provider) is stored as `max_attempts = 1` at creation (decision SM-2). If that provider declines or times out, R5 closes the request as `REJECTED` (`MAX_ATTEMPTS`) and the customer sees the alternatives.
+**SM-2: "only try my chosen provider"** (`autoFallback = false`) is stored as `max_attempts = 1` at creation, so no new field is needed. If that provider declines or times out, R5 closes the request as `REJECTED` (`MAX_ATTEMPTS`) and the customer sees the alternatives.
+
+**SM-5: provider switches availability off:** no **new** offers are sent to them (offer-next and creation require `accepting_requests`). An offer **already open** to them is **not** withdrawn: they can still answer it, and otherwise it times out normally (A4).
 
 ---
 
@@ -157,6 +210,8 @@ If the attempt was withdrawn **because the request itself ended** (R6 expired, R
 | Customer or provider cancels at `ARRIVED`/`IN_PROGRESS`, or after the request closed | `409 CANCEL_NOT_ALLOWED` |
 | Accept or reject arrives after timeout or withdrawal, or from a provider without the offer | `409 OFFER_NO_LONGER_AVAILABLE` |
 | Accept would exceed capacity | `409 PROVIDER_AT_CAPACITY` → A5 + offer-next |
+| Suspended provider tries to accept (inside the ≤ 30 s token window) | `403 ACCOUNT_DISABLED`; the database refuses the job even if the check is passed (§9) |
+| Provider tries to undo a step (e.g. ARRIVED → ON_THE_WAY) | `409 ILLEGAL_TRANSITION`: corrections only through support (S4, SM-3) |
 | Status update with an old `version` | `409 STALE_VERSION` (+ `currentStatus`, `currentVersion`) |
 | Wrong person (not the owner / not the assigned provider) | `404 NOT_FOUND` |
 | Second active request | `409 ACTIVE_REQUEST_EXISTS` |
@@ -176,6 +231,7 @@ Every transition is one **conditional UPDATE** (`… WHERE status = <expected>`)
 | Provider accepts request X | Same provider accepts request Y, capacity 1 | One succeeds; the other gets `PROVIDER_AT_CAPACITY` and Y moves to the next provider | Capacity CHECK + trigger (database test 21, real race) |
 | Two providers | Accept the same request | Impossible: only one attempt is `OFFERED` at a time | Unique index, one open offer (database test 3) |
 | Provider rejects | Timeout job | One outcome recorded, offer-next runs **once** | Conditional UPDATE + `SKIP LOCKED` |
+| Admin suspends a provider | That provider accepts an offer | **Suspension first:** the accept finds the offer withdrawn → `OFFER_NO_LONGER_AVAILABLE`. **Accept first:** the suspension waits, then sees the accepted job and moves it to a replacement request (R18/R19). Never a job for a suspended provider | Provider row lock + `PROVIDER_NOT_ACTIVE` check in the capacity trigger (§9, real two-session tests, both orders) |
 | Provider: "Arrived" | Customer cancels (`ON_THE_WAY`) | Either arrived, then the cancel gets `CANCEL_NOT_ALLOWED`, **or** cancelled, then the update gets `ILLEGAL_TRANSITION` | Optimistic `version` + conditional UPDATE |
 | Two devices of the same provider | Send different status updates | First wins; second gets `STALE_VERSION` and reloads | `version` column |
 | Customer double-taps "Send" | — | One request (same `Idempotency-Key`) | Unique (customer, key) (database test 2) |
@@ -205,32 +261,57 @@ Each becomes an automated test (Testcontainers + PostGIS) in M9. All of them mus
 | SM-T30 | Notifications for each transition | Outbox rows exactly as in §3, none on rollback |
 | SM-T31 | Stale `version` | `STALE_VERSION` with current values |
 | SM-T32 | Reconciliation after the whole suite | `v_provider_stats_mismatch` empty |
+| SM-T33 | Suspend a customer with a PENDING request | `CANCELLED` / `CANCELLED_BY_ADMIN`, offer withdrawn, audit |
+| SM-T34 | Suspend a customer with an ongoing job | Intervention `OPEN` (`CUSTOMER_SUSPENDED`), no status change |
+| SM-T35 | Suspend a provider: open offer, ACCEPTED job and ON_THE_WAY job together | Offer withdrawn + offer-next; ACCEPTED → `REASSIGNED_BY_ADMIN` + replacement; ON_THE_WAY → intervention `OPEN`; audit for each |
+| SM-T36 | Suspension and acceptance concurrently, both orders, 100 runs | Never a job for a suspended provider |
+| SM-T37 | Resolve an intervention: reassign, close as completed, cancel, correct | As S1–S4, with intervention `RESOLVED`, reason, audit |
+| SM-T38 | Provider tries a backward step through the API | `409 ILLEGAL_TRANSITION` |
+| SM-T39 | Provider switches availability off with an offer open | Offer stays; can still be accepted; otherwise times out normally (SM-5) |
+| SM-T40 | `autoFallback = false` | `max_attempts = 1` stored; one offer only (SM-2) |
 
 ---
 
 ## 9. Validation results
 
-The transition tables were written as a small machine-readable model and checked automatically:
+### 9.1 Model checks (automatic)
 
 | Check | Result |
 |---|---|
-| Request states = database `CHECK` list = API `RequestStatus` enum | ✅ identical (9) |
-| Attempt states = database `CHECK` list = API `AttemptStatus` enum | ✅ identical (5) |
-| Every state reachable from `PENDING` | ✅ |
-| Final states have no way out; every active state has a way out | ✅ |
-| Customer and provider cancellation only before arrival (FR-ASSIST-11) | ✅ |
-| Approved transitions = the approved diagrams (plan §5, AD-06/07, SD-05…08) | ✅ same 12 moves |
-| Close reasons used = database and API lists | ✅, except `CANCELLED_BY_ADMIN`, which only exists if **SM-1** is approved (then: one new database migration line and one API enum value) |
-| Illegal combinations the backend must refuse | 67 (tested by SM-T17) |
+| Request states = database `CHECK` list = API enum; attempt states likewise | ✅ identical (9 and 5) |
+| Close reasons used = database list (incl. `CANCELLED_BY_ADMIN`, `REASSIGNED_BY_ADMIN`, `CLOSED_BY_SUPPORT`) = API enum | ✅ |
+| Every state reachable; final states have no way out | ✅ |
+| Customer and provider moves = the approved diagrams (plan §5, AD-06/07, SD-05…08) | ✅ same 12 moves |
+| **SM-3:** no backward move is available to customers or providers | ✅ none |
+| **SM-4:** only the provider (or an audited support decision) reaches `COMPLETED` | ✅ |
+| Customer and provider can't cancel after arrival (FR-ASSIST-11) | ✅ |
+| Move combinations a customer or provider can never make (refused by the backend) | 69, all tested by SM-T17 |
+
+### 9.2 Database tests (real PostgreSQL + PostGIS)
+
+| # | Test | Result |
+|---|---|---|
+| 38 | Suspend a provider with an open offer, an ACCEPTED job and an ON_THE_WAY job, all in **one transaction** | ✅ offer withdrawn → next provider offered; ACCEPTED → `REASSIGNED_BY_ADMIN` + replacement (same customer, still exactly 1 active request); ON_THE_WAY → **intervention OPEN, not cancelled**; 4 audit entries |
+| 39 | Suspended provider tries to accept | ✅ refused (`PROVIDER_NOT_ACTIVE`) |
+| 40 | Second replacement for the same request | ✅ refused |
+| 41 | Intervention `OPEN` without a reason | ✅ refused |
+| 42 | Support resolves the intervention by reassigning | ✅ old job `REASSIGNED_BY_ADMIN`, intervention `RESOLVED`, provider's active jobs back to 0 |
+| 43 | Admin history entry without the admin's id | ✅ refused |
+| 44 | Suspend a customer with a PENDING request | ✅ `CANCELLED_BY_ADMIN`, no open offers left |
+| 45 | **Race, suspension first:** provider taps Accept 1 s later | ✅ accept refused (`OFFER_NO_LONGER_AVAILABLE`); request went to the next provider |
+| 46 | **Race, accept first:** admin suspends 1 s later | ✅ suspension **waited**, then moved the accepted job to a replacement request |
+| 47 | Derived statistics after all of the above | ✅ 0 mismatches |
+
+All 37 earlier database tests were re-run on the updated schema: ✅ all pass.
 
 ---
 
-## 10. Decisions for your review
+## 10. Decisions (approved 2026-12-09)
 
-| # | Question | Recommendation |
+| # | Decision | How it's applied |
 |---|---|---|
-| **SM-1** | **What happens to requests when an admin suspends an account?** BR-13 only covers open offers. Proposal: suspending a **customer** cancels their pending or active request (R17/R18). Suspending a **provider** withdraws their open offers (A5, then the request goes to the next provider) **and** cancels their accepted jobs (R18), and each affected customer is told immediately and shown alternatives. Needs a new close reason, `CANCELLED_BY_ADMIN` (database + API change). | **Accept.** A suspended provider (possible fraud) shouldn't keep driving to a customer, and a stranded customer must know straight away |
-| **SM-2** | `autoFallback = false` is stored as `max_attempts = 1` | **Accept** (no new database field or state) |
-| **SM-3** | **No backward steps** (e.g. `ARRIVED` → `ON_THE_WAY`) in the MVP. A mistaken tap is handled by support | **Accept.** Keeps the history honest and simple |
-| **SM-4** | Only the **provider** marks a job `COMPLETED`. The customer confirms indirectly by reviewing; disputes go to support | **Accept** for the MVP (customer confirmation is in the backlog) |
-| **SM-5** | A provider switching "accepting requests" **off** does **not** withdraw an offer already open to them. They can still answer, and it times out within 2 minutes otherwise | **Accept.** Avoids another withdrawal reason; the delay is short |
+| SM-1 | Suspension prevents further activity; never leaves a customer silently without help | §3.2; three distinct close reasons; interventions; atomic, race-tested |
+| SM-2 | "Only my chosen provider" = maximum 1 attempt | §5 |
+| SM-3 | No backward moves; corrections only through audited support (S4) | §2.1, §3.2, model check |
+| SM-4 | Only the provider completes a job (support may close one, audited). Customer confirmation is in the backlog | R12, S2 |
+| SM-5 | Availability off stops new offers; an open offer runs its normal course | §5 |

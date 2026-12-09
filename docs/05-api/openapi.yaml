@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AutoRescue API
-  version: 1.0.0
+  version: 1.1.0
   license:
     name: Proprietary. All rights reserved.
     identifier: LicenseRef-AutoRescue-Proprietary
@@ -1176,7 +1176,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/RequestId'
       responses:
-        '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Accepted; full job details now visible (BR-10)
           content:
@@ -1184,6 +1183,11 @@ paths:
               schema: { $ref: '#/components/schemas/JobView' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '403':
+          description: '`ACCOUNT_DISABLED` (provider suspended; the database also refuses the job even inside the ≤ 30 s token window, SM-1) or `FORBIDDEN`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '409':
           description: |
             `OFFER_NO_LONGER_AVAILABLE` (timed out, withdrawn, or not your offer) or
@@ -1863,7 +1867,11 @@ components:
         status: { $ref: '#/components/schemas/RequestStatus' }
         closeReason:
           type: [string, 'null']
-          enum: [NO_ELIGIBLE_PROVIDER, MAX_ATTEMPTS, REQUEST_EXPIRED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_PROVIDER, COMPLETED, null]
+          enum: [NO_ELIGIBLE_PROVIDER, MAX_ATTEMPTS, REQUEST_EXPIRED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_PROVIDER, COMPLETED, CANCELLED_BY_ADMIN, REASSIGNED_BY_ADMIN, CLOSED_BY_SUPPORT, null]
+          description: |
+            `CANCELLED_BY_ADMIN` = unaccepted request of a suspended customer.
+            `REASSIGNED_BY_ADMIN` = job moved to a replacement request (follow `replacedByRequestId`).
+            `CLOSED_BY_SUPPORT` = ongoing job completed or cancelled by a support decision.
         vehicle: { $ref: '#/components/schemas/VehicleSnapshot' }
         problemTypeId: { type: integer }
         serviceId: { type: integer }
@@ -1884,6 +1892,18 @@ components:
         acceptedAt: { type: [string, 'null'], format: date-time }
         closedAt: { type: [string, 'null'], format: date-time }
         cancelReason: { type: [string, 'null'] }
+        replacesRequestId:
+          type: [string, 'null']
+          format: uuid
+          description: Set on a replacement request (SM-1)
+        replacedByRequestId:
+          type: [string, 'null']
+          format: uuid
+          description: Set when this request was REASSIGNED_BY_ADMIN; the app opens the replacement
+        supportIntervention:
+          oneOf:
+            - $ref: '#/components/schemas/SupportIntervention'
+            - type: 'null'
         version: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }
     AssistanceRequestSummary:
@@ -1939,7 +1959,23 @@ components:
             phone: { $ref: '#/components/schemas/Phone' }
         acceptedAt: { type: string, format: date-time }
         closedAt: { type: [string, 'null'], format: date-time }
+        supportIntervention:
+          oneOf:
+            - $ref: '#/components/schemas/SupportIntervention'
+            - type: 'null'
         version: { type: integer, minimum: 0 }
+    SupportIntervention:
+      type: object
+      description: |
+        An ongoing job that support is handling after an account suspension (SM-1). The job keeps its
+        status; the app shows "Support is handling this job" and the support contact. Admins resolve it
+        in the admin website (reassign, close, cancel or correct).
+      required: [status, reason, openedAt]
+      properties:
+        status: { type: string, enum: [OPEN, RESOLVED] }
+        reason: { type: string, enum: [PROVIDER_SUSPENDED, CUSTOMER_SUSPENDED] }
+        openedAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, 'null'], format: date-time }
     Timeline:
       type: object
       required: [requestId, events, attempts]
@@ -1995,7 +2031,7 @@ components:
         id: { type: string, format: uuid, description: Also sent in the push; the app ignores duplicates }
         type:
           type: string
-          enum: [OFFER_CREATED, OFFER_WITHDRAWN, REQUEST_ACCEPTED, REQUEST_STATUS_CHANGED, REQUEST_FALLBACK, REQUEST_CLOSED, REQUEST_CANCELLED, PROVIDER_APPROVED, PROVIDER_REJECTED, PROVIDER_SUSPENDED, PASSWORD_CHANGED]
+          enum: [OFFER_CREATED, OFFER_WITHDRAWN, REQUEST_ACCEPTED, REQUEST_STATUS_CHANGED, REQUEST_FALLBACK, REQUEST_CLOSED, REQUEST_CANCELLED, PROVIDER_APPROVED, PROVIDER_REJECTED, PROVIDER_SUSPENDED, PASSWORD_CHANGED, REQUEST_REASSIGNED, SUPPORT_INTERVENTION]
         title: { type: string }
         body: { type: string }
         data:

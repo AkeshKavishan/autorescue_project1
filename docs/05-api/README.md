@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Specification** | [`openapi.yaml`](openapi.yaml), OpenAPI 3.1 |
-| **Version** | **1.0, approved** 2026-12-09 (API-1…API-7 with conditions) |
+| **Version** | **1.1, approved** 2026-12-09 (API-1…API-7; 1.1 adds SM-1 fields) |
 | **Date** | 2026-12-09 |
-| **Consistent with** | SRS v1.0.3 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.1 · architecture v1.1 · database v1.0 |
+| **Consistent with** | SRS v1.0.4 · state machines v1.0 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.1 · architecture v1.1 · database v1.0 |
 | **Validated** | `redocly lint`: **valid, 0 errors, 0 warnings**. Automated checks: every operation has roles and SRS links, every protected operation declares 401/403, and all 74 MVP requirements are covered (§6) |
 
 > **What is an API specification?** The API is the set of "doors" the mobile app uses to talk to the backend: each door is a URL plus a method (GET = read, POST = create or act, PUT = replace, PATCH = change part, DELETE = remove). The specification describes **exactly** what each door accepts and returns, including every error. It's written in the **OpenAPI** standard, so tools can check it automatically, show it as an interactive page (Swagger UI, from M2), and later check that the Java code matches it. The Flutter app (M8) is built against this contract.
@@ -212,6 +212,14 @@ On the server, each operation will also check **ownership** (your vehicle, your 
 | Password change ends other sessions, notification (§5.9, FR-AUTH-12) | `/users/me/password`, `PASSWORD_CHANGED` notification type | ✅ |
 | Reviews first name only (FR-REV-05) | `PublicReview.authorFirstName` | ✅ |
 | All 40 endpoints from plan v0.4 | Present | ✅ |
+
+## 7b. Version 1.1 additions (SM-1, 2026-12-09)
+
+- `closeReason` gains `CANCELLED_BY_ADMIN`, `REASSIGNED_BY_ADMIN` and `CLOSED_BY_SUPPORT` (meanings in the schema).
+- Requests gain `replacesRequestId`, `replacedByRequestId` and `supportIntervention`. **App behaviour:** if `replacedByRequestId` is set, open the replacement request ("We're arranging another provider"). If `supportIntervention.status = OPEN`, show "Support is handling this job" with the support contact and hide the status buttons.
+- New notification types `REQUEST_REASSIGNED` and `SUPPORT_INTERVENTION`.
+- `POST …/accept` documents `403 ACCOUNT_DISABLED` for a suspended provider.
+- No new endpoints and no new error codes: suspension and support decisions happen only in the admin website.
 
 ## 8. Decisions (approved 2026-12-09)
 

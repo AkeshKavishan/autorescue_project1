@@ -262,7 +262,10 @@ CREATE TABLE assistance_requests (
                                 'COMPLETED','REJECTED','EXPIRED','CANCELLED')),
     close_reason             varchar(30)  CHECK (close_reason IN
                                ('NO_ELIGIBLE_PROVIDER','MAX_ATTEMPTS','REQUEST_EXPIRED',
-                                'CANCELLED_BY_CUSTOMER','CANCELLED_BY_PROVIDER','COMPLETED')),
+                                'CANCELLED_BY_CUSTOMER','CANCELLED_BY_PROVIDER','COMPLETED',
+                                'CANCELLED_BY_ADMIN',      -- SM-1: unaccepted request of a suspended customer
+                                'REASSIGNED_BY_ADMIN',     -- SM-1: accepted job moved to a replacement request
+                                'CLOSED_BY_SUPPORT')),     -- SM-1/SM-3: ongoing job ended by a support decision
     cancel_reason            varchar(300),
     -- configuration snapshot taken at creation (BR-03): later config changes
     -- never alter requests already in progress
@@ -271,12 +274,24 @@ CREATE TABLE assistance_requests (
     attempt_count            smallint     NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
     expires_at               timestamptz  NOT NULL,
     idempotency_key          uuid         NOT NULL,
+    -- SM-1: a replacement request points to the one it replaces (one replacement at most)
+    replaces_request_id      uuid         REFERENCES assistance_requests(id) ON DELETE RESTRICT,
+    -- SM-1: support intervention for jobs that must not be cancelled automatically
+    intervention_status      varchar(10)  NOT NULL DEFAULT 'NONE' CHECK (intervention_status IN ('NONE','OPEN','RESOLVED')),
+    intervention_reason      varchar(30)  CHECK (intervention_reason IN ('PROVIDER_SUSPENDED','CUSTOMER_SUSPENDED')),
+    intervention_opened_at   timestamptz,
+    intervention_resolved_at timestamptz,
     accepted_at              timestamptz,
     closed_at                timestamptz,
     version                  integer      NOT NULL DEFAULT 0,
     created_at               timestamptz  NOT NULL DEFAULT now(),
     updated_at               timestamptz  NOT NULL DEFAULT now(),
     CONSTRAINT ux_requests_idempotency UNIQUE (customer_user_id, idempotency_key),
+    CONSTRAINT ux_requests_replaces    UNIQUE (replaces_request_id),
+    CONSTRAINT ck_requests_intervention CHECK (
+        (intervention_status = 'NONE'     AND intervention_reason IS NULL AND intervention_opened_at IS NULL AND intervention_resolved_at IS NULL)
+     OR (intervention_status = 'OPEN'     AND intervention_reason IS NOT NULL AND intervention_opened_at IS NOT NULL AND intervention_resolved_at IS NULL)
+     OR (intervention_status = 'RESOLVED' AND intervention_reason IS NOT NULL AND intervention_opened_at IS NOT NULL AND intervention_resolved_at IS NOT NULL)),
     CONSTRAINT ck_requests_expiry CHECK (expires_at > created_at),
     CONSTRAINT ck_requests_attempts CHECK (attempt_count <= max_attempts),
     -- an accepted-or-later request always has exactly one assigned provider; a pending one never has
@@ -296,6 +311,7 @@ CREATE UNIQUE INDEX ux_requests_one_active_per_customer ON assistance_requests (
 CREATE INDEX ix_requests_expiry_sweep  ON assistance_requests (expires_at) WHERE status = 'PENDING';
 CREATE INDEX ix_requests_customer      ON assistance_requests (customer_user_id, created_at DESC);
 CREATE INDEX ix_requests_provider_jobs ON assistance_requests (assigned_provider_id, status);
+CREATE INDEX ix_requests_open_interventions ON assistance_requests (intervention_opened_at) WHERE intervention_status = 'OPEN';
 
 CREATE TABLE assistance_request_attempts (
     id             uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -443,8 +459,15 @@ BEGIN
         UPDATE providers SET active_jobs = active_jobs - 1 WHERE id = OLD.assigned_provider_id;
     END IF;
     IF new_active AND (NOT old_active OR OLD.assigned_provider_id IS DISTINCT FROM NEW.assigned_provider_id) THEN
-        -- ck_providers_capacity rejects this if the provider is already full
-        UPDATE providers SET active_jobs = active_jobs + 1 WHERE id = NEW.assigned_provider_id;
+        -- ck_providers_capacity rejects this if the provider is already full.
+        -- SM-1: only an APPROVED provider can gain a job. The UPDATE waits for any concurrent
+        -- suspension of the same provider and then re-checks the status, so the race is safe.
+        UPDATE providers SET active_jobs = active_jobs + 1
+         WHERE id = NEW.assigned_provider_id AND verification_status = 'APPROVED';
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'PROVIDER_NOT_ACTIVE: provider % is not APPROVED', NEW.assigned_provider_id
+                USING ERRCODE = 'check_violation';
+        END IF;
     END IF;
     RETURN NULL;
 END $$;
