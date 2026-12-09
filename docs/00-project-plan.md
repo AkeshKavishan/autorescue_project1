@@ -1,4 +1,4 @@
-# AutoRescue — Project Plan & Architecture (v0.2)
+# AutoRescue — Project Plan & Architecture (v0.4)
 
 > Status: **Decisions D1–D8 confirmed** (see the end of this file). M0 (environment setup) is in progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v0.4 | 2026-12-08 | SRS v1.0 decisions applied to the API: public (rate-limited) discovery endpoints, password-reset endpoints, age/terms confirmation at registration. Launch district: Colombo. New `docs/uml/` folder for use-case, activity and sequence diagrams |
 | v0.3 | 2026-12-08 | M0 verified (Java 21.0.13, Git 2.56.1, Docker Desktop 4.102 / Compose v5.8, PostgreSQL 17 + PostGIS 3.5.2, persistence tested). D9: Flutter/Android toolchain setup moved to the start of M8 |
 | v0.2 | 2026-12-08 | D1–D8 confirmed: sequential provider attempts (2-min configurable timeout, auto-fallback), request-level EXPIRED vs attempt-level TIMED_OUT, `assistance_request_attempts` table, Maven + Java 21, Thymeleaf admin, API summary added |
 
@@ -594,10 +595,12 @@ All mobile endpoints are under **`/api/v1`**, use JSON, and authenticate with `A
 
 | Method | Path | Role | Rel. | Purpose |
 |---|---|---|---|---|
-| POST | `/auth/register` | Public | A | Register as CUSTOMER or PROVIDER (ADMIN accounts are never self-registered) |
+| POST | `/auth/register` | Public | A | Register as CUSTOMER or PROVIDER (ADMIN accounts are never self-registered). Requires `ageConfirmed: true` and the accepted `termsVersion` (SRS FR-AUTH-10) |
 | POST | `/auth/login` | Public | A | Returns access token + refresh token |
 | POST | `/auth/refresh` | Public (refresh token) | A | Rotates the refresh token, returns a new pair |
 | POST | `/auth/logout` | Any | A | Revokes the refresh token |
+| POST | `/auth/password-reset/request` | Public (rate-limited) | B | `{ "email" }`. Always answers `202`, whether or not the email exists (SRS FR-AUTH-08) |
+| POST | `/auth/password-reset/confirm` | Public (single-use token) | B | `{ "token", "newPassword" }`. Token valid 30 minutes |
 | GET / PUT | `/users/me` | Any | A | View or update own profile |
 | DELETE | `/users/me` | Any | B | Account deletion (soft-delete + anonymise) |
 | GET | `/vehicle-categories`, `/fuel-types`, `/services`, `/problem-types` | Public | A | Catalog lookups (problem-types in B) |
@@ -611,10 +614,10 @@ All mobile endpoints are under **`/api/v1`**, use JSON, and authenticate with `A
 | PUT | `/providers/me/operating-hours` | PROVIDER | A | Replace the weekly hours |
 | PATCH | `/providers/me/availability` | PROVIDER | A | `{ "acceptingRequests": true }` |
 | GET / POST | `/providers/me/documents` | PROVIDER | A | List / upload verification documents (multipart, PDF/JPG/PNG, size-limited) |
-| GET | `/providers/nearby` | CUSTOMER | A | Search: `lat, lng, vehicleId` (or `categoryId` + `fuelTypeId`), `serviceId`, `radiusKm` (default 15, max 50), `sort=recommended\|distance`, `emergency=true\|false` |
-| GET | `/providers/{id}` | Any | A | Public provider profile (approved providers only) |
-| GET | `/providers/{id}/services` | Any | A | Services of one provider |
-| GET | `/providers/{id}/reviews` | Any | B | Paged visible reviews |
+| GET | `/providers/nearby` | **Public** (rate-limited; SRS Q2) | A | Search: `lat, lng`, `categoryId` + `fuelTypeId` (or `vehicleId` when logged in), `serviceId`, `radiusKm` (default 15, max 50), `sort=recommended\|distance`, `emergency=true\|false` |
+| GET | `/providers/{id}` | Public | A | Provider profile including business phone (approved providers only) |
+| GET | `/providers/{id}/services` | Public | A | Services of one provider |
+| GET | `/providers/{id}/reviews` | Public | B | Paged visible reviews |
 | POST | `/assistance-requests` | CUSTOMER | B | Create a request and offer it to `selectedProviderId` (body below) |
 | GET | `/assistance-requests/my` | CUSTOMER | B | Own request history (paged) |
 | GET | `/assistance-requests/{id}` | Owner customer, offered or assigned provider, ADMIN | B | Details. A provider with an **open offer** sees distance, area, vehicle and problem but **not** the exact location or phone number until they accept |
@@ -712,6 +715,7 @@ autorescue/                         ← repo root, path WITHOUT spaces, e.g. D:\
 ├── docs/
 │   ├── 00-project-plan.md          ← this file
 │   ├── 01-srs.md
+│   ├── uml/                        ← use-case, activity and sequence diagrams (M1)
 │   ├── 02-architecture.md
 │   ├── 03-database.md
 │   ├── 04-request-state-machine.md

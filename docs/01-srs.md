@@ -3,10 +3,17 @@
 | | |
 |---|---|
 | **Document** | `docs/01-srs.md` |
-| **Version** | 0.1, **draft for review** |
+| **Version** | **1.0.1, approved** (Q1–Q8 resolved 2026-12-08) |
 | **Date** | 2026-12-08 |
 | **Based on** | `docs/00-project-plan.md` v0.3 (decisions D1–D9) |
-| **Status** | Waiting for the product owner's review of Section 9 (open questions) |
+| **Status** | Baseline for M1–M12. Changes are recorded in the change log below |
+
+### Change log
+| Version | Date | Change |
+|---|---|---|
+| 1.0.1 | 2026-12-08 | FR-ASSIST-11 clarified: no cancellation after the provider has arrived (matches the plan's state machine) |
+| 1.0 | 2026-12-08 | Product-owner decisions Q1–Q8 applied: password reset in MVP-B; discovery without an account; providers editable while pending; provisional retention; 18+; phone numbers in results; Colombo launch; 6-tap target |
+| 0.1 | 2026-12-08 | First draft |
 
 > **How to read this document.** Every requirement has an ID (for example `FR-DISC-03`) so that later documents, code, tests and Git commits can refer to it. **Shall** means the requirement is mandatory. **Should** means it is recommended but may be cut if time runs short. The **Release** column says when it is built: **A** = MVP-A (discovery), **B** = MVP-B (assistance), **L** = later (backlog, not in the MVP).
 
@@ -28,7 +35,8 @@ Providers use the same app to manage their business profile and respond to reque
 
 | Term | Meaning |
 |---|---|
-| **Customer** | A vehicle owner using the app to find help |
+| **Visitor** | Anyone using the app without logging in. A visitor can search for providers, view them and call them (Q2) |
+| **Customer** | A registered, logged-in vehicle owner. Can do everything a visitor can, plus save vehicles and send assistance requests |
 | **Provider** | A business or individual offering vehicle services: garage, mobile mechanic, towing, battery, tyre or other |
 | **Admin** | An AutoRescue staff member using the admin website |
 | **Vehicle category** | The body type: car, motorcycle, three-wheeler, van, lorry, bus |
@@ -66,6 +74,7 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 
 | Class | Description | Technical skill | Main needs |
 |---|---|---|---|
+| Visitor | Has the app but no account, or isn't logged in | Low | Find and call help immediately, no sign-up barrier |
 | Customer (planning) | Looking for a garage for a known issue | Low–medium | Trustworthy list, filters, phone number |
 | Customer (stranded) | Broken down, possibly stressed, at the roadside, weak signal | Low | Very few taps, big buttons, clear status, a phone number |
 | Provider | Garage owner or mechanic, often busy with hands-on work | Low–medium | Simple on/off availability, loud notification for new offers, one-tap accept |
@@ -86,7 +95,7 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 
 ### 2.5 Assumptions and dependencies
 - A-01: Providers have an Android smartphone with mobile data during working hours.
-- A-02: Enough providers are onboarded in the launch district **before** public release (a business task, not a software one).
+- A-02: The launch district is **Colombo** (Q7). Enough providers there are onboarded **before** public release (a business task, not a software one). Seed and test data use Colombo-area locations.
 - A-03: Push notifications may arrive late or not at all. The app never depends on them alone.
 - A-04: The customer's phone can provide a GPS location. If not, the customer can place a pin on the map manually.
 
@@ -105,8 +114,10 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 | FR-AUTH-05 | The system **shall** let a user log out, which invalidates the refresh token on the server. | A |
 | FR-AUTH-06 | Each account **shall** have exactly one role: CUSTOMER, PROVIDER or ADMIN (D4). ADMIN accounts **shall not** be self-registered. | A |
 | FR-AUTH-07 | A suspended or deleted account **shall not** be able to log in or use existing tokens. | A |
-| FR-AUTH-08 | The system **should** offer password reset by email. | L |
+| FR-AUTH-08 | The system **shall** let a user reset a forgotten password through a single-use, time-limited link (valid 30 minutes) sent to their registered email. The response **shall** be identical whether or not the email exists, so accounts can't be discovered this way (Q1). | B |
 | FR-AUTH-09 | Phone number verification by SMS OTP. | L |
+| FR-AUTH-10 | Registration **shall** require the user to confirm they are **18 or older** and to accept the terms of use and privacy policy. The date and version of acceptance **shall** be stored. The age rule is subject to legal review before launch (Q5). | A |
+| FR-AUTH-11 | Logging in **shall not** be required for discovery (Section 3.6). It **shall** be required for vehicles, assistance requests, reviews, notifications and all provider and admin functions (Q2). | A |
 
 ### 3.2 User profile (USER)
 
@@ -149,20 +160,22 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 | FR-PROV-07 | A provider **shall** see their verification status: draft, pending review, approved, rejected (with reason) or suspended. | A |
 | FR-PROV-08 | A provider **shall not** appear in any customer search until an admin has **approved** them. | A |
 | FR-PROV-09 | Changing a provider's location, name or type after approval **should** send the profile back for review. | L |
+| FR-PROV-10 | A provider **shall** be able to edit their profile, services, compatibility, hours and documents while verification is **pending**. The admin always reviews the latest version, and the profile stays hidden from discovery until approved (Q3, FR-PROV-08). | A |
 
 ### 3.6 Garage discovery (DISC)
 
 | ID | Requirement | Release |
 |---|---|---|
-| FR-DISC-01 | A customer **shall** be able to search for providers by choosing one of their vehicles (or a category + fuel type) and a service. | A |
+| FR-DISC-01 | A **visitor or customer** **shall** be able to search for providers by choosing a vehicle category + fuel type and a service. A logged-in customer **shall** also be able to pick one of their saved vehicles instead (Q2). | A |
 | FR-DISC-02 | The search **shall** use the device's current location, after asking for location permission **at that moment** (not at app start). If permission is denied or GPS fails, the customer **shall** be able to place a pin on the map. | A |
 | FR-DISC-03 | Results **shall** include only providers that are **approved**, **not suspended**, **offer the service**, **support the vehicle** (category, and fuel type where declared), and are within **both** the customer's search radius **and** the provider's own service radius. | A |
 | FR-DISC-04 | The default search radius **shall** be 15 km, adjustable up to 50 km. | A |
 | FR-DISC-05 | Results **shall** be shown as a **list** and on a **map**, and be sortable by **Recommended** (ranking score, Section 4) or **Distance**. | A |
-| FR-DISC-06 | Each result **shall** show name, provider type, straight-line distance (labelled approximate), rating summary, open/closed now, and **why it matched** (for example "2.4 km · Tyre repair · Supports motorcycles"). | A |
+| FR-DISC-06 | Each result **shall** show name, provider type, straight-line distance (labelled approximate), rating summary, open/closed now, the **business phone number with a Call button** (Q6), and **why it matched** (for example "2.4 km · Tyre repair · Supports motorcycles"). | A |
 | FR-DISC-07 | A customer **shall** be able to open a provider's details page: description, services, supported vehicles, weekly hours, rating and reviews, a **Call** button, and a **Directions** button that opens the phone's maps app. | A (reviews: B) |
 | FR-DISC-08 | If nothing matches, the app **shall** say so clearly and offer to widen the radius or change the service. | A |
 | FR-DISC-09 | The app **shall not** display or promise an arrival time (ETA). | A |
+| FR-DISC-10 | Discovery (search, provider details, call, directions) **shall** work **without an account**. Trying to send an assistance request while not logged in **shall** lead to login or registration, then return the user to their request with the details already entered (Q2). | A (return-to-request: B) |
 
 ### 3.7 Emergency assistance (ASSIST)
 
@@ -180,7 +193,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | FR-ASSIST-08 | After acceptance, both sides **shall** see each other's phone number, and the provider **shall** see the exact location with a Directions button. | B |
 | FR-ASSIST-09 | The assigned provider **shall** be able to move the job through **On the way → Arrived → In progress → Completed**. For workshop jobs, **Accepted → In progress** directly is allowed. | B |
 | FR-ASSIST-10 | The customer **shall** see the current status, the provider's name and phone, and a timeline of status changes. The status screen **shall** refresh on its own (polling) even if push notifications fail. | B |
-| FR-ASSIST-11 | The customer **shall** be able to cancel while the request is pending, and after acceptance **with a reason**. The assigned provider **shall** be able to cancel after acceptance **with a reason**. | B |
+| FR-ASSIST-11 | The customer **shall** be able to cancel while the request is pending, and after acceptance **with a reason**. The assigned provider **shall** be able to cancel after acceptance **with a reason**. After acceptance, cancellation is possible only **until the provider has arrived** (statuses `ACCEPTED` and `ON_THE_WAY`). After that, problems go to support. | B |
 | FR-ASSIST-12 | A customer **shall not** have more than one active request at a time. | B |
 | FR-ASSIST-13 | Sending the same request twice (double tap, retry on bad signal) **shall not** create two requests. | B |
 | FR-ASSIST-14 | When a request ends as **REJECTED** or **EXPIRED**, the customer **shall** be shown alternatives: call a provider directly from the list, widen the radius, or try again. | B |
@@ -252,14 +265,14 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | NFR-SEC-02 | Security | Passwords hashed with BCrypt or Argon2. Never logged or returned by the API. | Code review, tests |
 | NFR-SEC-03 | Security | Access tokens valid about 15 minutes. Refresh tokens rotate on every use and are stored only hashed. | Tests in M3 |
 | NFR-SEC-04 | Security | Role- and ownership-based access on every endpoint. A user can never read or change another user's data. | Security tests in M3–M10 |
-| NFR-SEC-05 | Security | Rate limits on login, registration and request creation. | Tests in M3, M9 |
+| NFR-SEC-05 | Security | Rate limits on login, registration, password reset, request creation, and **public (not logged-in) search**, per device/IP. | Tests in M3, M6, M9 |
 | NFR-SEC-06 | Security | All input validated on the server. Database access only through parameterised queries (JPA). | Code review |
 | NFR-SEC-07 | Security | Verification documents stored privately and downloadable only by admins. | Tests in M5, M7 |
 | NFR-SEC-08 | Security | No secrets in source code or Git. | `.gitignore`, review before each commit |
 | NFR-PRIV-01 | Privacy | Location is requested only when needed, foreground only. | Android manifest review |
 | NFR-PRIV-02 | Privacy | Logs never contain passwords, tokens, exact coordinates or document contents. | Log review |
-| NFR-PRIV-03 | Privacy | Precise request locations are kept for a limited period (see open question Q4) and then reduced or removed. | Scheduled job in M11 |
-| NFR-USE-01 | Usability | The emergency flow takes **no more than 6 taps** from the home screen to sending a request, when the customer has one saved vehicle and GPS works. | Usability test in M12 |
+| NFR-PRIV-03 | Privacy | Precise request locations are kept for a limited period (Section 6.2, provisional) and then reduced or removed. | Scheduled job in M11 |
+| NFR-USE-01 | Usability | The emergency flow takes **no more than 6 taps** from the home screen to sending a request, for a **logged-in** customer with one saved vehicle and working GPS (Q8). | Usability test in M12 |
 | NFR-USE-02 | Usability | Touch targets at least 48 × 48 dp. Text readable at the system's large font setting. | M8 review |
 | NFR-ACC-01 | Accessibility | Screen-reader labels on all buttons and icons. Information is never conveyed by colour alone. | M8 review |
 | NFR-MAINT-01 | Maintainability | Backend organised by feature modules (plan, Section 5). Business logic covered by unit and integration tests (Testcontainers + PostGIS). | CI from M2 |
@@ -274,7 +287,9 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 ### 6.1 Main data entities
 Users, refresh tokens, device tokens, vehicles, vehicle categories, fuel types, brands, models, providers, provider services, provider vehicle compatibility, provider operating hours, provider verification documents, services, problem types, assistance requests, assistance request attempts, request status history, reviews, notifications, and admin audit log. The full design is in `docs/03-database.md` (M1 step 6), based on Section 6 of the plan.
 
-### 6.2 Data retention (proposed; see open question Q4)
+### 6.2 Data retention (provisional, Q4)
+
+These periods are **provisional**. They must be reviewed against Sri Lanka's Personal Data Protection Act before launch (M11).
 
 | Data | Kept for | Then |
 |---|---|---|
@@ -297,28 +312,29 @@ Users, refresh tokens, device tokens, vehicles, vehicle categories, fuel types, 
 | Google Maps | Maps SDK for Android for map display only. "Directions" opens the phone's maps app. No paid Places/Directions API calls in the MVP |
 | Firebase Cloud Messaging | Push notifications to Android devices |
 | Phone dialler | "Call" buttons open the phone dialler with the number filled in |
+| Email service | A transactional email service sends password-reset emails (FR-AUTH-08). The provider is chosen in M10, preferring a free tier; credentials only in environment variables |
 
 ---
 
 ## 8. Out of scope for the MVP
-Payments and price estimates · live provider tracking · broadcasting requests to several providers · AI problem classification · polygon service areas · complaints workflow (a support email is used instead) · review reporting by users · multi-staff provider accounts · several roles per account · Sinhala/Tamil translations (prepared for, not done) · iOS release · React admin · analytics dashboards · SMS OTP · password reset by email (see Q1). Full list in `BACKLOG.md`.
+Payments and price estimates · live provider tracking · broadcasting requests to several providers · AI problem classification · polygon service areas · complaints workflow (a support email is used instead) · review reporting by users · multi-staff provider accounts · several roles per account · Sinhala/Tamil translations (prepared for, not done) · iOS release · React admin · analytics dashboards · SMS OTP. Full list in `BACKLOG.md`.
 
 ---
 
-## 9. Open questions for the product owner ⚠️ please answer
+## 9. Product-owner decisions (resolved 2026-12-08)
 
-My proposed answer is shown in each row. Reply "agree", or give your own answer.
+| # | Question | Decision | Applied in |
+|---|---|---|---|
+| Q1 | Password reset by email in the MVP? | **Yes, MVP-B** | FR-AUTH-08, Section 7 |
+| Q2 | Discovery without an account? | **Yes** for search, details and calling; **login required** to send an assistance request | FR-AUTH-11, FR-DISC-01, FR-DISC-10, NFR-SEC-05 |
+| Q3 | Edit profile while verification is pending? | **Yes**, but **not publicly visible until approved** | FR-PROV-10, FR-PROV-08 |
+| Q4 | Data retention periods? | **Accepted provisionally**, to be reviewed against Sri Lanka's PDPA before launch | Section 6.2, NFR-PRIV-03 |
+| Q5 | Minimum user age? | **18+**, subject to legal review | FR-AUTH-10 |
+| Q6 | Phone numbers in search results? | **Yes** | FR-DISC-06 |
+| Q7 | Launch district? | **Colombo** | A-02 |
+| Q8 | Six-tap emergency target? | **Yes** | NFR-USE-01 |
 
-| # | Question | Proposed answer |
-|---|---|---|
-| Q1 | Is **password reset by email** needed in the MVP? Without it, a user who forgets their password needs to contact support. Adding it means setting up an email-sending service (free tiers exist). | **Yes, add it to MVP-B.** It's expected in any public app |
-| Q2 | Can customers use discovery **without an account**? This is faster for a stranded person, but means less data and more abuse risk. | **Yes for discovery** (search, view, call). **An account is required** to send an assistance request |
-| Q3 | Can a provider **edit their profile while verification is pending**? | **Yes.** Approval reviews the latest version |
-| Q4 | Are the **retention periods** in Section 6.2 acceptable? | Yes, but review with the PDPA before launch |
-| Q5 | Minimum **user age**? | **18+**, stated in the terms of use |
-| Q6 | Should the app show **business phone numbers in discovery** before any request? | **Yes.** Calling is the most reliable channel in Sri Lanka (plan, Section 3) |
-| Q7 | **Launch district** for the first providers? | Colombo or Gampaha (your choice) |
-| Q8 | Is the **6-tap limit** for the emergency flow (NFR-USE-01) a good target? | Yes |
+**Pre-launch legal review items (M11):** retention periods (Q4), minimum age (Q5), privacy policy and terms of use, and consent wording.
 
 ---
 
@@ -326,13 +342,13 @@ My proposed answer is shown in each row. Reply "agree", or give your own answer.
 
 | Area | Requirements | Built in |
 |---|---|---|
-| AUTH, USER (except deletion) | FR-AUTH-01…07, FR-USER-01…02 | M3 |
+| AUTH, USER (except deletion and password reset) | FR-AUTH-01…07, 10…11, FR-USER-01…02 | M3 |
 | Catalogue, vehicles | FR-CAT-*, FR-VEH-* | M4 |
 | Providers | FR-PROV-* | M5 |
 | Discovery API | FR-DISC-*, BR-01…02 | M6 |
 | Admin web | FR-ADMIN-01…03, 05…06 | M7 |
 | Mobile app, MVP-A | Screens for all "A" requirements | M8 |
 | Assistance | FR-ASSIST-*, BR-03…13 | M9 |
-| Notifications, reviews | FR-NOTIF-*, FR-REV-* | M10 |
+| Notifications, reviews, password reset | FR-NOTIF-*, FR-REV-*, FR-AUTH-08 | M10 |
 | Account deletion, privacy, security hardening | FR-USER-03…04, NFR-SEC-*, NFR-PRIV-* | M11 |
 | Usability and release checks | NFR-USE-*, NFR-COMP-* | M12 |
