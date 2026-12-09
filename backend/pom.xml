@@ -30,6 +30,8 @@
 		<java.version>21</java.version>
 		<!-- Not managed by Spring Boot, so the version is pinned here (M2-BE-02) -->
 		<archunit.version>1.5.1</archunit.version>
+		<!-- springdoc 3.2.1 is the release line built on Spring Boot 4.2.0 (swagger-core 3, Jackson 3) (M2-BE-04) -->
+		<springdoc.version>3.2.1</springdoc.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -40,6 +42,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<!-- OpenAPI document generated from the code + Swagger UI; both switched off unless enabled (dev profile) (M2-BE-04, ADR-12) -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>${springdoc.version}</version>
 		</dependency>
 		<!-- Database migrations at startup (Flyway; brings JDBC + connection pool) and PostgreSQL (M2-DB-01) -->
 		<dependency>
@@ -85,6 +93,40 @@
 	</dependencies>
 
 	<build>
+		<!--
+			The first two entries are Spring Boot parent's own resource setup, repeated unchanged because
+			declaring <resources> replaces it: only application*.yml/.yaml/.properties are filtered (@..@),
+			everything else (e.g. the Flyway SQL) is copied as it is.
+			The third entry packages the approved API contract docs/05-api/openapi.yaml, unchanged and unfiltered,
+			as classpath:api-contract/openapi.yaml, so it is served from the single approved file (M2-BE-04).
+		-->
+		<resources>
+			<resource>
+				<directory>${basedir}/src/main/resources</directory>
+				<filtering>true</filtering>
+				<includes>
+					<include>**/application*.yml</include>
+					<include>**/application*.yaml</include>
+					<include>**/application*.properties</include>
+				</includes>
+			</resource>
+			<resource>
+				<directory>${basedir}/src/main/resources</directory>
+				<excludes>
+					<exclude>**/application*.yml</exclude>
+					<exclude>**/application*.yaml</exclude>
+					<exclude>**/application*.properties</exclude>
+				</excludes>
+			</resource>
+			<resource>
+				<directory>${basedir}/../docs/05-api</directory>
+				<targetPath>api-contract</targetPath>
+				<filtering>false</filtering>
+				<includes>
+					<include>openapi.yaml</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

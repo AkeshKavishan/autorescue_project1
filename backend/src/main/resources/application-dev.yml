@@ -1,0 +1,7 @@
+# Profile "dev": local development on the developer's PC (architecture: profiles dev, test, prod).
+# M2-BE-04 adds only the API documentation switches; M2-BE-05 adds the rest of the dev configuration.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

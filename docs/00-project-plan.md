@@ -1,6 +1,6 @@
-# AutoRescue — Project Plan & Architecture (v1.6)
+# AutoRescue — Project Plan & Architecture (v1.7)
 
-> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton), M2-BE-02 (ArchUnit architecture rules), M2-BE-03 (standard error format) and M2-DB-01 (Flyway migrations V1 + V2) and M2-DB-02 (all M1 database tests automated; one schema defect found and fixed by V3) done; next M2-BE-04. Task-level progress: `docs/07-dev-backlog.md` → Progress.
+> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton), M2-BE-02 (ArchUnit architecture rules), M2-BE-03 (standard error format) and M2-DB-01 (Flyway migrations V1 + V2) and M2-DB-02 (all M1 database tests automated; one schema defect found and fixed by V3) done; M2-BE-04 (OpenAPI documentation with springdoc + contract test against `openapi.yaml`) done; next M2-BE-05. Task-level progress: `docs/07-dev-backlog.md` → Progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
 > Last updated: 2026-12-09
 
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v1.7 | 2026-12-10 | M2-BE-04 done: springdoc-openapi 3.2.1 (built on Spring Boot 4.2.0). Generated document `/v3/api-docs` + approved contract `/api-contract/openapi.yaml` in one Swagger UI, off by default and on in the dev profile (`application-dev.yml`). Contract test: every implemented endpoint must match `openapi.yaml`, proven by a fake-controller self-test. Swagger UI files under `/webjars/swagger-ui/` also hidden by default. 164 tests, 0 failures, 0 errors, 0 skipped |
 | v1.6 | 2026-12-10 | M2-DB-02 complete: all M1 database tests (1–47 + UI-7) automated with JUnit + Testcontainers on the real migrations, plus DB-12a, DB-45a and a CHECK-length guard; 142 tests, 0 failures, 0 errors, 0 skipped. Java suspension and anonymisation flows are tested again in M9-REQ-06 and M11-PRV-01; CI run in M2-OPS-01. IDE run configurations added (`.run/`) |
 | v1.5 | 2026-12-10 | M2-DB-02 batch A: 32 automated database tests (M1 tests 1–14, 16, 19, UI-7, guards); 108/108 green. Found `doc_type varchar(20)` too short for `BUSINESS_REGISTRATION`: fixed by Flyway V3 (`varchar(30)`), draft and database doc v1.4 updated |
 | v1.4 | 2026-12-09 | M2-DB-01 done: Flyway V1 (complete approved structure, 26 tables) and V2 (Sri Lanka emergency numbers), tested on temporary PostGIS 17-3.5 databases; schema equals the approved draft (0 differences); 76/76 tests green. Docker Desktop must be running for `mvnw verify` |
@@ -855,8 +856,9 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 | M2-BE-03 | RFC 9457 error format (`ProblemDetail` + `code`), 31 codes, validation errors, no-leak 500 | ✅ 2026-12-09 |
 | M2-DB-01 | Flyway V1 (structure) + V2 (LK emergency numbers), tested against the approved draft with Testcontainers | ✅ 2026-12-09 |
 | M2-DB-02 | All M1 database tests automated (JUnit + Testcontainers), incl. V3 fix; 142/142 green | ✅ 2026-12-10 |
-| M2-BE-04 | springdoc OpenAPI + contract test against `openapi.yaml` | ⏳ Next |
-| M2-BE-05 … M2-DOC-01 | See `docs/07-dev-backlog.md` | ⏳ |
+| M2-BE-04 | springdoc OpenAPI + contract test against `openapi.yaml`; Swagger UI dev-only; 164/164 green | ✅ 2026-12-10 |
+| M2-BE-05 | Profiles dev/test/prod, `.env` loading, health check | ⏳ Next |
+| M2-BE-06 … M2-DOC-01 | See `docs/07-dev-backlog.md` | ⏳ |
 
 ## M1 sign-off decisions (2026-12-09)
 

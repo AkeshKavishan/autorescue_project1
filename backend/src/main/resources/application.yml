@@ -1,3 +1,23 @@
 spring:
   application:
     name: autorescue-backend
+
+# API documentation (M2-BE-04, ADR-12). OFF by default, so also off in production:
+# the "dev" profile (application-dev.yml) switches it on. When on:
+#   /v3/api-docs                  OpenAPI document generated from the code (what is implemented so far)
+#   /api-contract/openapi.yaml    the approved contract, docs/05-api/openapi.yaml, served unchanged
+#   /swagger-ui.html              Swagger UI with both documents in its drop-down
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+    urls-primary-name: Approved contract (openapi.yaml)
+    urls:
+      - name: Approved contract (openapi.yaml)
+        url: /api-contract/openapi.yaml
+      - name: Implemented so far (generated from code)
+        url: /v3/api-docs
+  # Only the responses each endpoint declares (from the approved contract) are documented; springdoc
+  # must not add the error handler's responses to every operation by itself.
+  override-with-generic-response: false
