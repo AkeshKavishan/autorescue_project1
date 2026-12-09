@@ -1,0 +1,10 @@
+# Profile "prod": the production server (milestone M11 sets SPRING_PROFILES_ACTIVE=prod there).
+# Secrets come ONLY from environment variables on the server, never from files (ADR-11, NFR-SEC-08).
+# The app refuses to start if one is missing (ProductionSettingsCheck, architecture §5.6).
+# Later tasks add their own required secrets: AUTORESCUE_JWT_SECRET (M3-AU-02),
+# FCM_CREDENTIALS and MAIL_API_KEY (M10).
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}

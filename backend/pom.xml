@@ -49,6 +49,11 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
 		</dependency>
+		<!-- Health check /actuator/health incl. a database check; every other Actuator endpoint is off (M2-BE-05, arch §5.7) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 		<!-- Database migrations at startup (Flyway; brings JDBC + connection pool) and PostgreSQL (M2-DB-01) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

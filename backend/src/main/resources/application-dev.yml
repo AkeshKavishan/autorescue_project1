@@ -1,5 +1,32 @@
 # Profile "dev": local development on the developer's PC (architecture: profiles dev, test, prod).
-# M2-BE-04 adds only the API documentation switches; M2-BE-05 adds the rest of the dev configuration.
+# M2-BE-04 added the API documentation switches; M2-BE-05 added the local database connection.
+# Start from the backend/ folder (IntelliJ: "Backend - Run app (dev)") so ../infra/.env is found.
+
+spring:
+  config:
+    # The same git-ignored file Docker Compose uses for the database container. Its values stay on
+    # this PC; nothing from it is written into the project. "optional": no error if the file is missing
+    # (then DB_* environment variables must be set instead).
+    import: optional:file:../infra/.env[.properties]
+  datasource:
+    # The app reads DB_URL, DB_USERNAME and DB_PASSWORD (architecture §5.6). In dev they default
+    # to the database container's own settings from infra/.env (POSTGRES_*).
+    url: ${DB_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:autorescue}}
+    username: ${DB_USERNAME:${POSTGRES_USER}}
+    password: ${DB_PASSWORD:${POSTGRES_PASSWORD}}
+
+# The development server is reachable only from this PC (like the database port in
+# infra/docker-compose.dev.yml): other devices on the network cannot open the API documentation
+# or the detailed health check. Production does not use this file.
+server:
+  address: 127.0.0.1
+
+# On this PC the health check also shows what it checked (for example "db": UP, PostgreSQL).
+management:
+  endpoint:
+    health:
+      show-details: always
+
 springdoc:
   api-docs:
     enabled: true

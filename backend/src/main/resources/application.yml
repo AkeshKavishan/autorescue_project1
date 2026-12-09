@@ -1,6 +1,36 @@
+# Shared settings (M2-BE-05). They apply in every profile and are safe for production.
+# There are NO database settings here on purpose: the app only starts with a profile that
+# provides them (dev: infra/.env, prod: environment variables) or in the tests (Testcontainers).
+# Profiles (architecture §5.6): dev = local Docker database, test = Testcontainers (set up in
+# the test code), prod = server (application-prod.yml). Secrets never go into these files.
 spring:
   application:
     name: autorescue-backend
+  flyway:
+    # Flyway runs at startup (ADR-14). "clean" would delete every table: never allowed.
+    # baseline-on-migrate stays off (default), so Flyway refuses a database it does not know.
+    clean-disabled: true
+
+# Actuator (architecture §5.1, §5.7): only /actuator/health exists, and it is public.
+# It answers {"status":"UP"} when the application AND its database work (database check),
+# otherwise DOWN with HTTP 503. Details are hidden except in the dev profile.
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      # Spring Boot 4 adds Kubernetes probe addresses (/actuator/health/liveness, /readiness) by
+      # default. AutoRescue runs on Docker Compose (ADR-14), not Kubernetes: switched off.
+      probes:
+        enabled: false
 
 # API documentation (M2-BE-04, ADR-12). OFF by default, so also off in production:
 # the "dev" profile (application-dev.yml) switches it on. When on:

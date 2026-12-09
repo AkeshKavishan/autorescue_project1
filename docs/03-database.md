@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/03-database.md` (+ `docs/03-database-schema-draft.sql`) |
-| **Version** | **1.5** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01; 1.4: `doc_type` widened by V3, M2-DB-02; 1.5: §9 database tests automated, M2-DB-02 complete) |
+| **Version** | **1.6** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01; 1.4: `doc_type` widened by V3, M2-DB-02; 1.5: §9 database tests automated, M2-DB-02 complete) |
 | **Date** | 2026-12-10 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · architecture v1.0 |
 | **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **47 tests passed**, including real two-session races on provider capacity and on suspension versus acceptance (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.6 | 2026-12-10 | M2-BE-05: the developer's local database was migrated for the first time (V1–V3, after a verified backup); §10 updated |
 | 1.5 | 2026-12-10 | M2-DB-02 complete: §9 rewritten. All M1 database tests (1–47 + UI-7) are automated JUnit + Testcontainers tests on the real migrations, plus DB-12a, DB-45a and a schema-wide CHECK-length guard; 142/142 backend tests green. Original M1 results kept as §9.2 |
 | 1.4 | 2026-12-09 | M2-DB-02 found a defect: `provider_verification_documents.doc_type` was `varchar(20)`, but its CHECK allows `BUSINESS_REGISTRATION` (21 characters), so that type could never be stored. Fixed by Flyway **V3** (`varchar(30)`), approved by the owner; draft updated. Allowed values and API unchanged. New schema-wide guard test: no CHECK may allow a value longer than its column |
 | 1.3 | 2026-12-09 | M2-DB-01 (decision A1): §10 rewritten. V1 = complete structure (26 tables), V2 = Sri Lanka emergency numbers, V3+ = later changes; tested against the draft with 0 differences. No change to the schema itself |
@@ -769,7 +770,7 @@ Files: `backend/src/main/resources/db/migration/`. Flyway applies them when the 
 - `FlywayMigrationTest` starts the application on a temporary database: every migration (V1, V2, V3) applied successfully, exactly the 26 approved tables, the GiST index on `providers.location` (`geography(Point,4326)`), exactly the three LK numbers, no support contacts, and proof that the connection is the temporary database.
 - `SchemaMatchesApprovedDraftTest` builds one database with Flyway (all migrations) and another by running the draft file itself, and compares complete catalogue snapshots (`SchemaSnapshot`): tables, views, sequences, columns with exact types, NOT NULL, defaults, identity and generated columns, every PRIMARY KEY, FOREIGN KEY (with ON DELETE and deferrable), CHECK and UNIQUE constraint, every index definition, function source, trigger definition, view query, and the seeded rows. Result: **0 differences**. A self-check plants a new column and drops an index, and both must be reported.
 
-**Rules.** A migration is **never edited after being applied** to any database; corrections are new migrations. The draft is kept equal to the result of all migrations: a migration that changes the structure updates the draft in the same task, so the comparison test keeps checking everything. The first migration of the developer's local database happens in M2-BE-05, not before.
+**Rules.** A migration is **never edited after being applied** to any database; corrections are new migrations. The draft is kept equal to the result of all migrations: a migration that changes the structure updates the draft in the same task, so the comparison test keeps checking everything. The first migration of the developer's local database happened in M2-BE-05 (2026-12-10, owner-approved): after a read-only check (only PostGIS objects, no Flyway history) and a verified `pg_dump` backup outside the repository, the backend started in the `dev` profile and Flyway applied V1, V2 and V3 to `autorescue-db` (all successful, now at version 3). From now on the local database is updated by Flyway whenever the backend starts in `dev`.
 
 ---
 
