@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/01-srs.md` |
-| **Version** | **1.0.1, approved** (Q1–Q8 resolved 2026-12-08) |
+| **Version** | **1.0.2, approved** (Q1–Q8 resolved 2026-12-08; database decisions 2026-12-09) |
 | **Date** | 2026-12-08 |
 | **Based on** | `docs/00-project-plan.md` v0.3 (decisions D1–D9) |
 | **Status** | Baseline for M1–M12. Changes are recorded in the change log below |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.0.2 | 2026-12-09 | From database decisions DB-A/E/G: FR-PROV-11 provider capacity, BR-14, BR-02 extended, Section 6.2 retention replaced by the detailed policy in `docs/03-database.md` §8 |
 | 1.0.1 | 2026-12-08 | FR-ASSIST-11 clarified: no cancellation after the provider has arrived (matches the plan's state machine) |
 | 1.0 | 2026-12-08 | Product-owner decisions Q1–Q8 applied: password reset in MVP-B; discovery without an account; providers editable while pending; provisional retention; 18+; phone numbers in results; Colombo launch; 6-tap target |
 | 0.1 | 2026-12-08 | First draft |
@@ -161,6 +162,7 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 | FR-PROV-08 | A provider **shall not** appear in any customer search until an admin has **approved** them. | A |
 | FR-PROV-09 | Changing a provider's location, name or type after approval **should** send the profile back for review. | L |
 | FR-PROV-10 | A provider **shall** be able to edit their profile, services, compatibility, hours and documents while verification is **pending**. The admin always reviews the latest version, and the profile stays hidden from discovery until approved (Q3, FR-PROV-08). | A |
+| FR-PROV-11 | A provider **shall** set a **concurrent-job capacity**, the number of assistance jobs they can handle at once (default **1**, range 1–20), and may change it, but not below their current number of active jobs (DB-A). | B |
 
 ### 3.6 Garage discovery (DISC)
 
@@ -236,7 +238,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | ID | Rule |
 |---|---|
 | BR-01 | **Ranking** (Recommended sort): `score = 0.55·distanceScore + 0.30·ratingScore + 0.15·reliabilityScore`. Distance score = 1 − distance/radius. Rating uses a Bayesian average, so a few reviews don't dominate. Reliability = accepted ÷ (accepted + rejected + timed-out **attempts**), neutral 0.5 until 5 attempts. |
-| BR-02 | For **emergency** matching, a provider must also be **accepting requests** and **open now** (or open 24 hours), in the provider's time zone. Discovery shows closed providers too, marked "Closed now". |
+| BR-02 | For **emergency** matching, a provider must also be **accepting requests**, **below their job capacity** (BR-14) and **open now** (or open 24 hours), in the provider's time zone. Discovery shows closed providers too, marked "Closed now". |
 | BR-03 | **Attempt timeout** default 2 minutes; **request expiry** default 15 minutes; **max attempts** default 5. All three are configurable without code changes. An attempt never outlives its request. |
 | BR-04 | A request becomes **EXPIRED** when the request expiry passes without acceptance. |
 | BR-05 | A request becomes **REJECTED** when, before expiry, no eligible provider is left to offer, or the maximum number of attempts is reached. |
@@ -248,6 +250,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | BR-11 | Only the customer of a **COMPLETED** request may review it, once. |
 | BR-12 | Every request status change is recorded with time, actor (customer, provider or system) and reason. Every attempt is recorded with offer time, response time and outcome. |
 | BR-13 | Providers appear in discovery only while **APPROVED**. Suspension hides them immediately, and any open offer to them is withdrawn. |
+| BR-14 | A provider's accepted, unfinished jobs (`ACCEPTED`, `ON_THE_WAY`, `ARRIVED`, `IN_PROGRESS`) **never exceed** their capacity, even when acceptances happen at the same moment. An acceptance that would exceed it is refused with `PROVIDER_AT_CAPACITY`, the offer is withdrawn, and the request moves to the next provider immediately. |
 
 ---
 
@@ -289,17 +292,20 @@ Users, refresh tokens, device tokens, vehicles, vehicle categories, fuel types, 
 
 ### 6.2 Data retention (provisional, Q4)
 
-These periods are **provisional**. They must be reviewed against Sri Lanka's Personal Data Protection Act before launch (M11).
+The detailed, approved policy is in **`docs/03-database.md` §8** (data classification, retention per table, and exactly what account deletion erases or anonymises). In summary:
 
 | Data | Kept for | Then |
 |---|---|---|
-| Account data | While the account exists | Anonymised on deletion |
-| Exact location of a request | 90 days after the request closes | Rounded to about 1 km (city level) |
-| Request records and history | 2 years | Anonymised |
-| Verification documents | While the provider is active, plus 1 year | Deleted |
+| Account data | While the account exists | Anonymised or erased on deletion |
+| Exact request location and free text | 90 days after the request closes | Location rounded to about 1 km, text erased |
+| Anonymous request records, offers and status history | 3 years after closing | Deleted |
+| Reviews | 3 years after posting | Deleted (comment erased earlier if the author deletes their account) |
+| Verification documents | While the provider is active, + 1 year after rejection or closure | Deleted (files too) |
 | Notifications | 90 days | Deleted |
-| Application logs | 30 days | Deleted |
-| Database backups | 30 days, rolling | Overwritten |
+| Admin audit log | 3 years | Deleted |
+| Application logs / backups | 30 days | Deleted / overwritten |
+
+All periods must be confirmed against Sri Lanka's Personal Data Protection Act before launch (M11).
 
 ---
 

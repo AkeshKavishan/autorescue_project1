@@ -1,4 +1,4 @@
-# AutoRescue — Project Plan & Architecture (v0.5)
+# AutoRescue — Project Plan & Architecture (v0.6)
 
 > Status: **Decisions D1–D8 confirmed** (see the end of this file). M0 (environment setup) is in progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v0.6 | 2026-12-09 | Database design v1.0 approved (DB-A…DB-G with conditions): provider job capacity, trigger-maintained statistics with nightly reconciliation, data classification and retention policy, account anonymisation. SRS v1.0.2, architecture v1.1, sequence diagrams v1.1 aligned. New error code `PROVIDER_AT_CAPACITY` |
 | v0.5 | 2026-12-09 | M1 steps 1–5 approved (SRS v1.0.1, use cases, activity and sequence diagrams v1.0, architecture v1.0). Step 6 database design drafted. Sections 5 and 6 of this plan are now superseded in detail by `docs/02-architecture.md` and `docs/03-database.md` |
 | v0.4 | 2026-12-08 | SRS v1.0 decisions applied to the API: public (rate-limited) discovery endpoints, password-reset endpoints, age/terms confirmation at registration. Launch district: Colombo. New `docs/uml/` folder for use-case, activity and sequence diagrams |
 | v0.3 | 2026-12-08 | M0 verified (Java 21.0.13, Git 2.56.1, Docker Desktop 4.102 / Compose v5.8, PostgreSQL 17 + PostGIS 3.5.2, persistence tested). D9: Flutter/Android toolchain setup moved to the start of M8 |
@@ -818,13 +819,13 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 
 | Step | Deliverable | File | Status |
 |---|---|---|---|
-| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.1 approved (Q1–Q8) |
+| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.2 approved (Q1–Q8, DB decisions) |
 | 2 | Use-case model | `docs/uml/use-cases.md` | ✅ v1.0 approved |
 | 3 | Activity diagrams | `docs/uml/activity-diagrams.md` | ✅ v1.0 approved |
-| 4 | Sequence diagrams (incl. outbox SD-09) | `docs/uml/sequence-diagrams.md` | ✅ v1.0 approved |
-| 5 | System architecture (16 ADRs) | `docs/02-architecture.md` | ✅ v1.0 approved 2026-12-09 |
-| 6 | Database design + validated schema draft | `docs/03-database.md`, `docs/03-database-schema-draft.sql` | 🔄 Draft v0.1, awaiting approval (DB-A…DB-G) |
-| 7 | API specification (OpenAPI), including the 7 approved error codes | `docs/05-api/openapi.yaml` | ⏳ |
+| 4 | Sequence diagrams (incl. outbox SD-09) | `docs/uml/sequence-diagrams.md` | ✅ v1.1 approved |
+| 5 | System architecture (16 ADRs) | `docs/02-architecture.md` | ✅ v1.1 approved 2026-12-09 |
+| 6 | Database design + validated schema draft (37 tests) | `docs/03-database.md`, `docs/03-database-schema-draft.sql` | ✅ v1.0 approved 2026-12-09 |
+| 7 | API specification (OpenAPI), including the 7 approved error codes + `PROVIDER_AT_CAPACITY` | `docs/05-api/openapi.yaml`, `docs/05-api/README.md` | 🔄 Draft v0.1 in review |
 | 8 | Request and attempt state machines | `docs/04-request-state-machine.md` | ⏳ |
 | 9 | Screen designs and design tokens | `docs/06-ui/` | ⏳ |
 | 10 | Development task backlog (M2–M12) | `docs/07-dev-backlog.md` | ⏳ |

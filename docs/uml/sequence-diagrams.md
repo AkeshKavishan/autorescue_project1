@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/uml/sequence-diagrams.md` |
-| **Version** | **1.0, approved** 2026-12-09 |
+| **Version** | **1.1, approved** 2026-12-09 (1.1: provider capacity in SD-06, from database decision DB-A) |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use-case model v1.0 · activity diagrams (approved 2026-12-09) · plan v0.4 (API, Section 6A) |
 
@@ -315,6 +315,7 @@ sequenceDiagram
     FCM-)CApp: Notification
   end
   Note over OfferSvc,DB: Race with the scheduler: both use a conditional UPDATE on the same attempt row, so only one can change it from OFFERED. The loser sees 0 rows and stops.
+  Note over OfferSvc,DB: Capacity (DB-A): setting the request to ACCEPTED makes a trigger add 1 to the provider's active_jobs. If that would exceed max_concurrent_jobs, the database refuses and the transaction rolls back. The API returns 409 PROVIDER_AT_CAPACITY, and in a new transaction the attempt becomes WITHDRAWN (PROVIDER_AT_CAPACITY) and offerNext runs (SD-07).
 ```
 
 ---

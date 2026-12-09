@@ -1,0 +1,1848 @@
+openapi: 3.1.0
+info:
+  title: AutoRescue API
+  version: 0.1.0-draft
+  license:
+    name: Proprietary. All rights reserved.
+  summary: Vehicle assistance and garage discovery platform (Sri Lanka first).
+  description: |
+    REST API used by the AutoRescue Flutter app (customers, visitors and providers).
+    The admin website (`/admin/**`) is server-rendered and is **not** part of this API.
+
+    **Design source documents:** SRS v1.0.2, use cases v1.0, activity diagrams v1.0,
+    sequence diagrams v1.1, architecture v1.1, database v1.0 (all in `docs/`).
+
+    **Conventions**
+    - All times are UTC, ISO-8601 (`2026-12-09T05:30:00Z`). Coordinates are `{lat, lng}` (WGS 84).
+    - Ids of user-facing resources are UUIDs; catalogue ids are small integers.
+    - Errors use RFC 9457 Problem Details with a stable `code` (see `Problem` schema).
+    - Lists are paged: `?page=0&size=20` (max 100).
+    - Releases: **A** = MVP-A (discovery), **B** = MVP-B (assistance), shown in each operation as `x-release`.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development (M2+)
+  - url: https://api.example.invalid/api/v1
+    description: Production placeholder (host chosen in M11)
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Registration, login, token refresh, logout and password reset (SRS 3.1)
+  - name: Users
+    description: My profile, password and account deletion (SRS 3.2)
+  - name: Catalog
+    description: Public reference lists such as vehicle categories, fuel types and services (SRS 3.4)
+  - name: Vehicles
+    description: A customer's own vehicles (SRS 3.3)
+  - name: Providers (public)
+    description: Discovery for visitors and customers, no login needed (SRS 3.6)
+  - name: Providers (my business)
+    description: A provider managing their own business profile (SRS 3.5)
+  - name: Assistance (customer)
+    description: Creating, tracking and cancelling emergency requests (SRS 3.7)
+  - name: Assistance (provider)
+    description: Offers, acceptance, rejection and job progress (SRS 3.7)
+  - name: Reviews
+    description: Rating completed jobs (SRS 3.9)
+  - name: Notifications
+    description: Device registration and the in-app notification list (SRS 3.8)
+
+paths:
+  # ------------------------------------------------------------------ Auth
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Register a CUSTOMER or PROVIDER account (FR-AUTH-01, 02, 03, 06, 10)
+      x-release: A
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created and logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: '`EMAIL_ALREADY_REGISTERED`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in with email and password (FR-AUTH-04, 07). ADMIN accounts are refused here.
+      description: |
+        Wrong email and wrong password return the **same** `401 INVALID_CREDENTIALS`.
+        Admins log in only through the admin website (architecture §5.9).
+      x-release: A
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: '`INVALID_CREDENTIALS`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403':
+          description: '`ACCOUNT_DISABLED` (suspended or deleted)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshTokens
+      summary: Exchange a refresh token for a new token pair (rotation + reuse detection, SD-01)
+      description: |
+        Each refresh token works **once**. Reusing an old one revokes **all** of the user's
+        sessions immediately and raises their token version (`401 SESSION_REVOKED`).
+      x-release: A
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: New token pair
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401':
+          description: '`SESSION_REVOKED` (reuse detected, revoked or expired) or `TOKEN_INVALID`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403':
+          description: '`ACCOUNT_DISABLED`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke this device's refresh token (FR-AUTH-05)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: Logged out (also returned if the token was already revoked) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/password-reset/request:
+    post:
+      tags: [Auth]
+      operationId: requestPasswordReset
+      summary: Send a password-reset link if the email belongs to an active account (FR-AUTH-08)
+      description: Always answers `202`, whether or not the email exists.
+      x-release: B
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: 'If this email is registered, a reset link has been sent' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /auth/password-reset/confirm:
+    post:
+      tags: [Auth]
+      operationId: confirmPasswordReset
+      summary: Set a new password with a valid reset token; ends all sessions (FR-AUTH-08)
+      x-release: B
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 200 }
+                newPassword: { $ref: '#/components/schemas/Password' }
+      responses:
+        '204': { description: Password changed; all sessions revoked }
+        '400':
+          description: '`RESET_TOKEN_INVALID` (missing, used or expired) or `VALIDATION_ERROR`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  # ------------------------------------------------------------------ Users
+  /users/me:
+    get:
+      tags: [Users]
+      operationId: getMyProfile
+      summary: View my profile (FR-USER-01)
+      x-release: A
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Users]
+      operationId: updateMyProfile
+      summary: Update my name and phone (FR-USER-01)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileRequest' }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Users]
+      operationId: deleteMyAccount
+      summary: Delete my account (FR-USER-03, 04; AD-08; database §8.3)
+      description: |
+        Requires the current password. Refused while the user has an active request or job.
+        Personal data is erased or anonymised exactly as listed in `docs/03-database.md` §8.3.
+      x-release: B
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '204': { description: Account deleted; all sessions revoked }
+        '401':
+          description: '`INVALID_CREDENTIALS` (wrong password) or not logged in'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: '`ACTIVE_JOBS_EXIST`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /users/me/password:
+    post:
+      tags: [Users]
+      operationId: changeMyPassword
+      summary: Change password with the current one; ends all other sessions (FR-USER-02, architecture §5.9)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 128 }
+                newPassword: { $ref: '#/components/schemas/Password' }
+      responses:
+        '200':
+          description: Password changed. Fresh tokens for this device are returned; every other session is revoked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: '`INVALID_CREDENTIALS` (current password wrong)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  # ------------------------------------------------------------------ Catalog
+  /vehicle-categories:
+    get:
+      tags: [Catalog]
+      operationId: listVehicleCategories
+      summary: Active vehicle categories (FR-CAT-01)
+      x-release: A
+      security: []
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CatalogItem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /fuel-types:
+    get:
+      tags: [Catalog]
+      operationId: listFuelTypes
+      summary: Active fuel types / powertrains (FR-CAT-01)
+      x-release: A
+      security: []
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CatalogItem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /services:
+    get:
+      tags: [Catalog]
+      operationId: listServices
+      summary: Active services (FR-CAT-01)
+      x-release: A
+      security: []
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ServiceItem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /problem-types:
+    get:
+      tags: [Catalog]
+      operationId: listProblemTypes
+      summary: Active problem types with the services that solve them (FR-CAT-03)
+      x-release: B
+      security: []
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProblemTypeItem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /vehicle-brands:
+    get:
+      tags: [Catalog]
+      operationId: listBrands
+      summary: Active vehicle brands (FR-VEH-05)
+      x-release: A
+      security: []
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BrandItem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /vehicle-brands/{brandId}/models:
+    get:
+      tags: [Catalog]
+      operationId: listModels
+      summary: Active models of a brand (FR-VEH-05)
+      x-release: A
+      security: []
+      parameters:
+        - name: brandId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ModelItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ Vehicles
+  /vehicles:
+    get:
+      tags: [Vehicles]
+      operationId: listMyVehicles
+      summary: My vehicles (FR-VEH-01). Role CUSTOMER.
+      x-release: A
+      responses:
+        '200':
+          description: List (not deleted)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Vehicle' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Vehicles]
+      operationId: addVehicle
+      summary: Add a vehicle (FR-VEH-01, 02). Role CUSTOMER.
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /vehicles/{vehicleId}:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    get:
+      tags: [Vehicles]
+      operationId: getVehicle
+      summary: One of my vehicles (FR-VEH-04). Not mine → 404.
+      x-release: A
+      responses:
+        '200':
+          description: Vehicle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Vehicles]
+      operationId: updateVehicle
+      summary: Update one of my vehicles (FR-VEH-03)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Vehicles]
+      operationId: deleteVehicle
+      summary: Delete (soft) one of my vehicles (FR-VEH-03)
+      x-release: A
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`VEHICLE_IN_ACTIVE_REQUEST`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  # ------------------------------------------------------------------ Providers (public)
+  /providers/nearby:
+    get:
+      tags: [Providers (public)]
+      operationId: searchNearbyProviders
+      summary: Find matching providers near a location (FR-DISC-01…10, BR-01, BR-02). No login needed.
+      description: |
+        Returns only APPROVED providers that offer the service, support the vehicle
+        (category + fuel type) and are inside both the search radius and their own service radius.
+        Give **either** `vehicleId` (logged-in customer) **or** `categoryId` + `fuelTypeId`.
+        `emergency=true` additionally requires accepting requests, free capacity and open now.
+        No ETA is returned (FR-DISC-09). Rate-limited per IP (architecture §5.8).
+      x-release: A
+      security: [ {}, { bearerAuth: [] } ]
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, required: true, schema: { type: number, minimum: -180, maximum: 180 } }
+        - { name: serviceId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: vehicleId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: fuelTypeId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: radiusKm, in: query, required: false, schema: { type: number, minimum: 1, maximum: 50, default: 15 } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [recommended, distance], default: recommended } }
+        - { name: emergency, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Up to 50 results, best first (an empty list means nothing matched; FR-DISC-08)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, radiusKm]
+                properties:
+                  radiusKm: { type: number }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/NearbyProvider' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /providers/{providerId}:
+    get:
+      tags: [Providers (public)]
+      operationId: getProvider
+      summary: Public provider details (FR-DISC-07). Only APPROVED providers; otherwise 404.
+      x-release: A
+      security: [ {}, { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/ProviderId'
+      responses:
+        '200':
+          description: Details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicProvider' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /providers/{providerId}/services:
+    get:
+      tags: [Providers (public)]
+      operationId: getProviderServices
+      summary: Services of an approved provider
+      x-release: A
+      security: [ {}, { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/ProviderId'
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ServiceItem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /providers/{providerId}/reviews:
+    get:
+      tags: [Providers (public)]
+      operationId: getProviderReviews
+      summary: Visible reviews of an approved provider, newest first (FR-REV-02)
+      x-release: B
+      security: [ {}, { bearerAuth: [] } ]
+      parameters:
+        - $ref: '#/components/parameters/ProviderId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of reviews
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/PublicReview' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ Providers (my business)
+  /providers:
+    post:
+      tags: [Providers (my business)]
+      operationId: createMyProviderProfile
+      summary: Create my business profile in DRAFT (FR-PROV-01). Role PROVIDER, one per account.
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderInput' }
+      responses:
+        '201':
+          description: Created (status DRAFT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyProvider' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`PROVIDER_PROFILE_EXISTS`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /providers/me:
+    get:
+      tags: [Providers (my business)]
+      operationId: getMyProvider
+      summary: My business profile including status, capacity and statistics (FR-PROV-07)
+      x-release: A
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyProvider' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Providers (my business)]
+      operationId: updateMyProvider
+      summary: Update my business profile (allowed while PENDING; FR-PROV-10)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyProvider' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /providers/me/services:
+    put:
+      tags: [Providers (my business)]
+      operationId: replaceMyServices
+      summary: Replace the list of services I offer (FR-PROV-02)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [serviceIds]
+              properties:
+                serviceIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Saved list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ServiceItem' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /providers/me/vehicle-compatibility:
+    put:
+      tags: [Providers (my business)]
+      operationId: replaceMyCompatibility
+      summary: Replace supported vehicle category + fuel type pairs (FR-PROV-03)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 60
+                  items: { $ref: '#/components/schemas/CompatibilityItem' }
+      responses:
+        '200':
+          description: Saved list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CompatibilityItem' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /providers/me/operating-hours:
+    put:
+      tags: [Providers (my business)]
+      operationId: replaceMyHours
+      summary: Replace weekly opening hours, one range per day, overnight allowed (FR-PROV-04, DB-B)
+      description: A day missing from the list means closed. `closesAt` earlier than `opensAt` means closing after midnight (e.g. 20:00–02:00).
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                days:
+                  type: array
+                  maxItems: 7
+                  items: { $ref: '#/components/schemas/OperatingDay' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OperatingDay' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /providers/me/availability:
+    patch:
+      tags: [Providers (my business)]
+      operationId: updateMyAvailability
+      summary: Switch accepting requests on/off and/or set job capacity (FR-PROV-05, FR-PROV-11, DB-A)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                acceptingRequests: { type: boolean }
+                maxConcurrentJobs: { type: integer, minimum: 1, maximum: 20 }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Availability' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CAPACITY_BELOW_ACTIVE_JOBS`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /providers/me/documents:
+    get:
+      tags: [Providers (my business)]
+      operationId: listMyDocuments
+      summary: My verification documents (metadata only)
+      x-release: A
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VerificationDocument' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Providers (my business)]
+      operationId: uploadMyDocument
+      summary: Upload a verification document, PDF/JPG/PNG, max 5 MB (FR-PROV-06)
+      x-release: A
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [docType, file]
+              properties:
+                docType: { type: string, enum: [BUSINESS_REGISTRATION, NIC, OTHER] }
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Stored privately
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationDocument' }
+        '400':
+          description: '`FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE` or `VALIDATION_ERROR`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /providers/me/submit:
+    post:
+      tags: [Providers (my business)]
+      operationId: submitForVerification
+      summary: Submit my profile for admin review, DRAFT/REJECTED → PENDING (AD-04)
+      x-release: A
+      responses:
+        '200':
+          description: Now PENDING (hidden from discovery until approved)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyProvider' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`ILLEGAL_TRANSITION` (already PENDING/APPROVED)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`PROFILE_INCOMPLETE` (needs services, compatibility and at least one document)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  # ------------------------------------------------------------------ Assistance (customer)
+  /assistance-requests:
+    post:
+      tags: [Assistance (customer)]
+      operationId: createAssistanceRequest
+      summary: Create an emergency request and offer it to the chosen provider (UC-10, SD-05)
+      description: |
+        Requires an `Idempotency-Key` header (UUID). Repeating the call with the same key
+        returns the original request with `200` instead of creating a second one (FR-ASSIST-13).
+        The request expires after 15 minutes; each provider has 2 minutes to answer (BR-03).
+      x-release: B
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistanceRequestInput' }
+      responses:
+        '201':
+          description: Created (PENDING, attempt 1 OFFERED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistanceRequest' }
+        '200':
+          description: Same Idempotency-Key seen before; the original request is returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistanceRequest' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`ACTIVE_REQUEST_EXISTS` (response includes `activeRequestId`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`PROVIDER_NOT_ELIGIBLE`, `PROVIDER_NOT_ACCEPTING` or `PROVIDER_AT_CAPACITY`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /assistance-requests/my:
+    get:
+      tags: [Assistance (customer)]
+      operationId: listMyRequests
+      summary: My requests, newest first (FR-ASSIST-15)
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/AssistanceRequestSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /assistance-requests/{requestId}:
+    get:
+      tags: [Assistance (customer), Assistance (provider)]
+      operationId: getAssistanceRequest
+      summary: Request details; what is visible depends on who asks (FR-ASSIST-05, 08, 10; BR-10)
+      description: |
+        - **Owner customer:** full request; provider name and phone once accepted.
+        - **Provider with an open offer:** `OfferView` fields only (no exact location, no phone).
+        - **Assigned provider:** full details incl. exact location and customer phone.
+        - Anyone else: `404`.
+        The customer app polls this every ~10 s while the status screen is open.
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Request (shape depends on the caller)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AssistanceRequest'
+                  - $ref: '#/components/schemas/OfferView'
+                  - $ref: '#/components/schemas/JobView'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /assistance-requests/{requestId}/timeline:
+    get:
+      tags: [Assistance (customer), Assistance (provider)]
+      operationId: getRequestTimeline
+      summary: Status history and attempt summary (FR-ASSIST-10, BR-12)
+      description: Customers see attempt numbers and outcomes but not other providers' names.
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Timeline
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Timeline' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /assistance-requests/{requestId}/cancel:
+    post:
+      tags: [Assistance (customer), Assistance (provider)]
+      operationId: cancelRequest
+      summary: Cancel (customer while PENDING; customer or assigned provider while ACCEPTED/ON_THE_WAY) (FR-ASSIST-11)
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 300
+                  description: Required after acceptance.
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistanceRequest' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CANCEL_NOT_ALLOWED` (provider has arrived or request already closed)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  # ------------------------------------------------------------------ Assistance (provider)
+  /providers/me/offers:
+    get:
+      tags: [Assistance (provider)]
+      operationId: listMyOpenOffers
+      summary: Requests currently offered to me, with their deadline for the countdown (FR-ASSIST-04)
+      x-release: B
+      responses:
+        '200':
+          description: Open offers (usually 0 or 1)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OfferView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /providers/me/jobs:
+    get:
+      tags: [Assistance (provider)]
+      operationId: listMyJobs
+      summary: My accepted and finished jobs (FR-ASSIST-15)
+      x-release: B
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ACTIVE, COMPLETED, CANCELLED]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/JobView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /assistance-requests/{requestId}/accept:
+    post:
+      tags: [Assistance (provider)]
+      operationId: acceptOffer
+      summary: Accept the open offer (atomic; SD-06, BR-08, BR-14)
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Accepted; full job details now visible (BR-10)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            `OFFER_NO_LONGER_AVAILABLE` (timed out, withdrawn, or not your offer) or
+            `PROVIDER_AT_CAPACITY` (your capacity is full; the offer is withdrawn and moves to the next provider).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /assistance-requests/{requestId}/reject:
+    post:
+      tags: [Assistance (provider)]
+      operationId: rejectOffer
+      summary: Reject the open offer; the system offers it to the next provider (SD-07)
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 300 }
+      responses:
+        '204': { description: Rejected }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`OFFER_NO_LONGER_AVAILABLE`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /assistance-requests/{requestId}/status:
+    patch:
+      tags: [Assistance (provider)]
+      operationId: updateJobStatus
+      summary: Move my job forward (ON_THE_WAY → ARRIVED → IN_PROGRESS → COMPLETED; ACCEPTED → IN_PROGRESS for workshop jobs) (FR-ASSIST-09)
+      x-release: B
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, version]
+              properties:
+                status: { type: string, enum: [ON_THE_WAY, ARRIVED, IN_PROGRESS, COMPLETED] }
+                version:
+                  type: integer
+                  minimum: 0
+                  description: The `version` you last saw (optimistic locking).
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobView' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`ILLEGAL_TRANSITION` or `STALE_VERSION` (someone changed it first; reload)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  # ------------------------------------------------------------------ Reviews
+  /reviews:
+    post:
+      tags: [Reviews]
+      operationId: createReview
+      summary: Rate a COMPLETED request once (FR-REV-01, BR-11)
+      x-release: B
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, rating]
+              properties:
+                requestId: { type: string, format: uuid }
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicReview' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`ALREADY_REVIEWED`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`REVIEW_NOT_ALLOWED` (request not COMPLETED)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  # ------------------------------------------------------------------ Notifications & devices
+  /devices:
+    post:
+      tags: [Notifications]
+      operationId: registerDevice
+      summary: Register this phone's FCM token after login (FR-NOTIF-03)
+      x-release: B
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fcmToken, platform]
+              properties:
+                fcmToken: { type: string, minLength: 20, maxLength: 4096 }
+                platform: { type: string, enum: [ANDROID, IOS] }
+      responses:
+        '201':
+          description: Registered (or refreshed if already known)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deviceId]
+                properties:
+                  deviceId: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /devices/{deviceId}:
+    delete:
+      tags: [Notifications]
+      operationId: unregisterDevice
+      summary: Remove this phone's FCM token (on logout)
+      x-release: B
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listMyNotifications
+      summary: My in-app notifications, newest first (FR-NOTIF-02)
+      x-release: B
+      parameters:
+        - name: unreadOnly
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      unreadCount: { type: integer, minimum: 0 }
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/{notificationId}/read:
+    patch:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      summary: Mark one of my notifications as read
+      x-release: B
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Marked as read (idempotent) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from login/refresh, valid ~15 minutes. Carries the user's token version (revoked within ≤ 30 s).
+
+  parameters:
+    VehicleId:
+      name: vehicleId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProviderId:
+      name: providerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      required: false
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    ValidationError:
+      description: '`VALIDATION_ERROR` or `MALFORMED_REQUEST`'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: '`UNAUTHENTICATED`, `TOKEN_EXPIRED` (call /auth/refresh), `TOKEN_INVALID` or `SESSION_REVOKED`'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: '`FORBIDDEN` (wrong role) or `ACCOUNT_DISABLED`'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: '`NOT_FOUND` (does not exist, or is not visible to you)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: '`RATE_LIMITED`'
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ---------- errors & paging
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error code. See docs/05-api/README.md for the full table.
+      enum:
+        - VALIDATION_ERROR
+        - MALFORMED_REQUEST
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - TOKEN_EXPIRED
+        - TOKEN_INVALID
+        - SESSION_REVOKED
+        - ACCOUNT_DISABLED
+        - FORBIDDEN
+        - NOT_FOUND
+        - RATE_LIMITED
+        - EMAIL_ALREADY_REGISTERED
+        - RESET_TOKEN_INVALID
+        - ACTIVE_JOBS_EXIST
+        - VEHICLE_IN_ACTIVE_REQUEST
+        - PROVIDER_PROFILE_EXISTS
+        - PROFILE_INCOMPLETE
+        - CAPACITY_BELOW_ACTIVE_JOBS
+        - FILE_TOO_LARGE
+        - UNSUPPORTED_FILE_TYPE
+        - ACTIVE_REQUEST_EXISTS
+        - PROVIDER_NOT_ELIGIBLE
+        - PROVIDER_NOT_ACCEPTING
+        - PROVIDER_AT_CAPACITY
+        - OFFER_NO_LONGER_AVAILABLE
+        - ILLEGAL_TRANSITION
+        - STALE_VERSION
+        - CANCEL_NOT_ALLOWED
+        - ALREADY_REVIEWED
+        - REVIEW_NOT_ALLOWED
+        - INTERNAL_ERROR
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details + AutoRescue `code`.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri, example: 'https://autorescue.app/problems/offer-no-longer-available' }
+        title: { type: string, example: This request is no longer available }
+        status: { type: integer, example: 409 }
+        detail: { type: string }
+        instance: { type: string, example: /api/v1/assistance-requests/e5d2…/accept }
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        errors:
+          type: array
+          description: Field errors (only for VALIDATION_ERROR)
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, example: manufactureYear }
+              message: { type: string, example: must be between 1950 and 2027 }
+        activeRequestId:
+          type: string
+          format: uuid
+          description: Only for ACTIVE_REQUEST_EXISTS
+        traceId: { type: string, description: Request id for support (also in logs) }
+    PageMeta:
+      type: object
+      required: [page, size, totalItems]
+      properties:
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, minimum: 0 }
+
+    # ---------- common
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90, example: 6.9344 }
+        lng: { type: number, minimum: -180, maximum: 180, example: 79.85 }
+    Phone:
+      type: string
+      description: International format (E.164)
+      pattern: '^\+[1-9][0-9]{7,14}$'
+      example: '+94771234567'
+    Password:
+      type: string
+      minLength: 8
+      maxLength: 128
+      description: At least 8 characters with a letter and a digit; must not equal the email (FR-AUTH-03).
+      pattern: '^(?=.*[A-Za-z])(?=.*[0-9]).{8,128}$'
+
+    # ---------- auth & users
+    RegisterRequest:
+      type: object
+      required: [role, fullName, email, phone, password, ageConfirmed, termsVersion]
+      properties:
+        role: { type: string, enum: [CUSTOMER, PROVIDER] }
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { $ref: '#/components/schemas/Phone' }
+        password: { $ref: '#/components/schemas/Password' }
+        ageConfirmed:
+          type: boolean
+          const: true
+          description: User confirms they are 18 or older (FR-AUTH-10)
+        termsVersion: { type: string, maxLength: 20, example: '2026-12' }
+        locale: { type: string, enum: [en, si, ta], default: en }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 20, maxLength: 200 }
+    TokenResponse:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, user]
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string, description: Single use; store in secure storage }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/UserProfile' }
+    UserProfile:
+      type: object
+      required: [id, role, fullName, email, phone, locale, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [CUSTOMER, PROVIDER] }
+        fullName: { type: string }
+        email: { type: string, format: email }
+        phone: { $ref: '#/components/schemas/Phone' }
+        locale: { type: string, enum: [en, si, ta] }
+        createdAt: { type: string, format: date-time }
+    UpdateProfileRequest:
+      type: object
+      required: [fullName, phone]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        phone: { $ref: '#/components/schemas/Phone' }
+        locale: { type: string, enum: [en, si, ta] }
+
+    # ---------- catalog
+    CatalogItem:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: integer }
+        code: { type: string, example: THREE_WHEELER }
+        name: { type: string, example: Three-wheeler }
+    ServiceItem:
+      allOf:
+        - $ref: '#/components/schemas/CatalogItem'
+        - type: object
+          required: [isRoadside]
+          properties:
+            isRoadside: { type: boolean }
+    ProblemTypeItem:
+      allOf:
+        - $ref: '#/components/schemas/CatalogItem'
+        - type: object
+          required: [serviceIds]
+          properties:
+            serviceIds:
+              type: array
+              items: { type: integer }
+    BrandItem:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string, example: Toyota }
+    ModelItem:
+      type: object
+      required: [id, brandId, name]
+      properties:
+        id: { type: integer }
+        brandId: { type: integer }
+        categoryId: { type: [integer, 'null'] }
+        name: { type: string, example: Aqua }
+
+    # ---------- vehicles
+    VehicleInput:
+      type: object
+      required: [categoryId, fuelTypeId, brandId, manufactureYear]
+      description: Give `modelId`, or `modelOther` if the model is not listed.
+      properties:
+        categoryId: { type: integer, minimum: 1 }
+        fuelTypeId: { type: integer, minimum: 1 }
+        brandId: { type: integer, minimum: 1 }
+        modelId: { type: [integer, 'null'], minimum: 1 }
+        modelOther: { type: [string, 'null'], minLength: 1, maxLength: 80 }
+        manufactureYear: { type: integer, minimum: 1950, description: 'Up to next year (checked by the server)' }
+        registrationNumber: { type: [string, 'null'], maxLength: 20, example: 'CAB-1234' }
+        transmission: { type: [string, 'null'], enum: [MANUAL, AUTOMATIC, OTHER, null] }
+        nickname: { type: [string, 'null'], maxLength: 40 }
+        notes: { type: [string, 'null'], maxLength: 500 }
+    Vehicle:
+      allOf:
+        - $ref: '#/components/schemas/VehicleInput'
+        - type: object
+          required: [id, categoryName, fuelTypeName, brandName, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            categoryName: { type: string }
+            fuelTypeName: { type: string }
+            brandName: { type: string }
+            modelName: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+
+    # ---------- providers
+    ProviderType:
+      type: string
+      enum: [GARAGE, MOBILE_MECHANIC, TOWING, BATTERY, TYRE, OTHER]
+    CompatibilityItem:
+      type: object
+      required: [categoryId]
+      properties:
+        categoryId: { type: integer, minimum: 1 }
+        fuelTypeId:
+          type: [integer, 'null']
+          minimum: 1
+          description: '`null` = all fuel types'
+    OperatingDay:
+      type: object
+      required: [dayOfWeek, open24h]
+      properties:
+        dayOfWeek: { type: integer, minimum: 1, maximum: 7, description: 1 = Monday }
+        open24h: { type: boolean }
+        opensAt: { type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '08:00' }
+        closesAt: { type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '18:00' }
+    ProviderInput:
+      type: object
+      required: [businessName, providerType, phone, addressLine, city, district, location, serviceRadiusKm, offersRoadside]
+      properties:
+        businessName: { type: string, minLength: 2, maxLength: 150 }
+        providerType: { $ref: '#/components/schemas/ProviderType' }
+        description: { type: [string, 'null'], maxLength: 1000 }
+        phone: { $ref: '#/components/schemas/Phone' }
+        addressLine: { type: string, minLength: 3, maxLength: 200 }
+        city: { type: string, minLength: 2, maxLength: 80 }
+        district: { type: string, minLength: 2, maxLength: 80 }
+        location: { $ref: '#/components/schemas/GeoPoint' }
+        serviceRadiusKm: { type: number, exclusiveMinimum: 0, maximum: 100 }
+        offersRoadside: { type: boolean }
+    Availability:
+      type: object
+      required: [acceptingRequests, maxConcurrentJobs, activeJobs]
+      properties:
+        acceptingRequests: { type: boolean }
+        maxConcurrentJobs: { type: integer, minimum: 1, maximum: 20 }
+        activeJobs: { type: integer, minimum: 0 }
+    MyProvider:
+      allOf:
+        - $ref: '#/components/schemas/ProviderInput'
+        - $ref: '#/components/schemas/Availability'
+        - type: object
+          required: [id, verificationStatus, services, compatibility, operatingHours, ratingAvg, ratingCount]
+          properties:
+            id: { type: string, format: uuid }
+            verificationStatus: { type: string, enum: [DRAFT, PENDING, APPROVED, REJECTED, SUSPENDED] }
+            rejectionReason: { type: [string, 'null'] }
+            services:
+              type: array
+              items: { $ref: '#/components/schemas/ServiceItem' }
+            compatibility:
+              type: array
+              items: { $ref: '#/components/schemas/CompatibilityItem' }
+            operatingHours:
+              type: array
+              items: { $ref: '#/components/schemas/OperatingDay' }
+            ratingAvg: { type: number, minimum: 0, maximum: 5 }
+            ratingCount: { type: integer, minimum: 0 }
+    VerificationDocument:
+      type: object
+      required: [id, docType, originalFilename, contentType, sizeBytes, status, uploadedAt]
+      properties:
+        id: { type: string, format: uuid }
+        docType: { type: string, enum: [BUSINESS_REGISTRATION, NIC, OTHER] }
+        originalFilename: { type: string }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        sizeBytes: { type: integer, maximum: 5242880 }
+        status: { type: string, enum: [PENDING, ACCEPTED, REJECTED] }
+        rejectionReason: { type: [string, 'null'] }
+        uploadedAt: { type: string, format: date-time }
+    NearbyProvider:
+      type: object
+      required: [id, businessName, providerType, phone, location, distanceKm, ratingAvg, ratingCount, openNow, whyMatched]
+      properties:
+        id: { type: string, format: uuid }
+        businessName: { type: string }
+        providerType: { $ref: '#/components/schemas/ProviderType' }
+        phone: { $ref: '#/components/schemas/Phone' }
+        city: { type: string }
+        location: { $ref: '#/components/schemas/GeoPoint' }
+        distanceKm: { type: number, description: 'Straight-line distance, approximate (not an ETA)' }
+        ratingAvg: { type: number }
+        ratingCount: { type: integer }
+        openNow: { type: boolean }
+        acceptingRequests: { type: boolean }
+        whyMatched: { type: string, example: '2.4 km · Tyre repair · Supports hybrid cars' }
+        score: { type: number, description: 'Ranking score 0–1 (BR-01), for transparency' }
+    PublicProvider:
+      type: object
+      required: [id, businessName, providerType, phone, addressLine, city, district, location, services, compatibility, operatingHours, ratingAvg, ratingCount, offersRoadside]
+      properties:
+        id: { type: string, format: uuid }
+        businessName: { type: string }
+        providerType: { $ref: '#/components/schemas/ProviderType' }
+        description: { type: [string, 'null'] }
+        phone: { $ref: '#/components/schemas/Phone' }
+        addressLine: { type: string }
+        city: { type: string }
+        district: { type: string }
+        location: { $ref: '#/components/schemas/GeoPoint' }
+        offersRoadside: { type: boolean }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceItem' }
+        compatibility:
+          type: array
+          items: { $ref: '#/components/schemas/CompatibilityItem' }
+        operatingHours:
+          type: array
+          items: { $ref: '#/components/schemas/OperatingDay' }
+        openNow: { type: boolean }
+        ratingAvg: { type: number }
+        ratingCount: { type: integer }
+
+    # ---------- assistance
+    RequestStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, ON_THE_WAY, ARRIVED, IN_PROGRESS, COMPLETED, REJECTED, EXPIRED, CANCELLED]
+    AttemptStatus:
+      type: string
+      enum: [OFFERED, ACCEPTED, REJECTED, TIMED_OUT, WITHDRAWN]
+    AssistanceRequestInput:
+      type: object
+      required: [vehicleId, problemTypeId, location, selectedProviderId]
+      properties:
+        vehicleId: { type: string, format: uuid }
+        problemTypeId: { type: integer, minimum: 1 }
+        serviceId:
+          type: [integer, 'null']
+          minimum: 1
+          description: Optional; defaults to the first service mapped to the problem type
+        description: { type: [string, 'null'], maxLength: 500 }
+        location:
+          allOf:
+            - $ref: '#/components/schemas/GeoPoint'
+            - type: object
+              properties:
+                accuracyM: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+        locationNote: { type: [string, 'null'], maxLength: 200 }
+        selectedProviderId: { type: string, format: uuid }
+        autoFallback: { type: boolean, default: true }
+    CurrentAttempt:
+      type: object
+      required: [attemptNo, status, expiresAt]
+      properties:
+        attemptNo: { type: integer, minimum: 1 }
+        providerName: { type: string, description: Name of the provider currently being contacted }
+        status: { $ref: '#/components/schemas/AttemptStatus' }
+        expiresAt: { type: string, format: date-time, description: 'Countdown target (≤ 2 min, capped at request expiry)' }
+    AssignedProvider:
+      type: object
+      required: [id, businessName, phone]
+      properties:
+        id: { type: string, format: uuid }
+        businessName: { type: string }
+        phone: { $ref: '#/components/schemas/Phone' }
+    AssistanceRequest:
+      type: object
+      description: Customer's view of their own request.
+      required: [id, status, vehicle, problemTypeId, serviceId, location, expiresAt, maxAttempts, attemptCount, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        closeReason:
+          type: [string, 'null']
+          enum: [NO_ELIGIBLE_PROVIDER, MAX_ATTEMPTS, REQUEST_EXPIRED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_PROVIDER, COMPLETED, null]
+        vehicle: { $ref: '#/components/schemas/VehicleSnapshot' }
+        problemTypeId: { type: integer }
+        serviceId: { type: integer }
+        description: { type: [string, 'null'] }
+        location: { $ref: '#/components/schemas/GeoPoint' }
+        locationNote: { type: [string, 'null'] }
+        currentAttempt:
+          oneOf:
+            - $ref: '#/components/schemas/CurrentAttempt'
+            - type: 'null'
+        assignedProvider:
+          oneOf:
+            - $ref: '#/components/schemas/AssignedProvider'
+            - type: 'null'
+        attemptCount: { type: integer, minimum: 0 }
+        maxAttempts: { type: integer, minimum: 1 }
+        expiresAt: { type: string, format: date-time }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        cancelReason: { type: [string, 'null'] }
+        version: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+    AssistanceRequestSummary:
+      type: object
+      required: [id, status, problemTypeId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        problemTypeId: { type: integer }
+        providerName: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        reviewed: { type: boolean }
+    VehicleSnapshot:
+      type: object
+      required: [category, fuelType, brand, manufactureYear]
+      properties:
+        category: { type: string }
+        fuelType: { type: string }
+        brand: { type: string }
+        model: { type: [string, 'null'] }
+        manufactureYear: { type: integer }
+    OfferView:
+      type: object
+      description: What a provider sees BEFORE accepting. No exact location, no customer name or phone (BR-10).
+      required: [requestId, attemptNo, vehicle, problemTypeId, distanceKm, area, offerExpiresAt]
+      properties:
+        requestId: { type: string, format: uuid }
+        attemptNo: { type: integer, minimum: 1 }
+        vehicle: { $ref: '#/components/schemas/VehicleSnapshot' }
+        problemTypeId: { type: integer }
+        description: { type: [string, 'null'] }
+        distanceKm: { type: number }
+        area: { type: string, description: 'General area only, e.g. Kadawatha' }
+        offerExpiresAt: { type: string, format: date-time }
+    JobView:
+      type: object
+      description: What the ASSIGNED provider sees after accepting (BR-10).
+      required: [requestId, status, vehicle, problemTypeId, location, customer, acceptedAt, version]
+      properties:
+        requestId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        vehicle: { $ref: '#/components/schemas/VehicleSnapshot' }
+        problemTypeId: { type: integer }
+        description: { type: [string, 'null'] }
+        location: { $ref: '#/components/schemas/GeoPoint' }
+        locationNote: { type: [string, 'null'] }
+        customer:
+          type: object
+          required: [name, phone]
+          properties:
+            name: { type: string }
+            phone: { $ref: '#/components/schemas/Phone' }
+        acceptedAt: { type: string, format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer, minimum: 0 }
+    Timeline:
+      type: object
+      required: [requestId, events, attempts]
+      properties:
+        requestId: { type: string, format: uuid }
+        events:
+          type: array
+          items:
+            type: object
+            required: [toStatus, actorType, at]
+            properties:
+              fromStatus:
+                oneOf:
+                  - $ref: '#/components/schemas/RequestStatus'
+                  - type: 'null'
+              toStatus: { $ref: '#/components/schemas/RequestStatus' }
+              actorType: { type: string, enum: [CUSTOMER, PROVIDER, SYSTEM, ADMIN] }
+              reasonCode: { type: [string, 'null'] }
+              at: { type: string, format: date-time }
+        attempts:
+          type: array
+          items:
+            type: object
+            required: [attemptNo, status, offeredAt]
+            properties:
+              attemptNo: { type: integer }
+              status: { $ref: '#/components/schemas/AttemptStatus' }
+              providerName:
+                type: [string, 'null']
+                description: Shown only to admins, and for the accepted attempt
+              offeredAt: { type: string, format: date-time }
+              respondedAt: { type: [string, 'null'], format: date-time }
+
+    # ---------- reviews & notifications
+    PublicReview:
+      type: object
+      required: [id, rating, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: [string, 'null'] }
+        authorFirstName: { type: [string, 'null'], description: 'First name only, or null if the account was deleted' }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, type, title, body, createdAt]
+      properties:
+        id: { type: string, format: uuid, description: Also sent in the push; the app ignores duplicates }
+        type:
+          type: string
+          enum: [OFFER_CREATED, OFFER_WITHDRAWN, REQUEST_ACCEPTED, REQUEST_STATUS_CHANGED, REQUEST_FALLBACK, REQUEST_CLOSED, REQUEST_CANCELLED, PROVIDER_APPROVED, PROVIDER_REJECTED, PROVIDER_SUSPENDED]
+        title: { type: string }
+        body: { type: string }
+        data:
+          type: object
+          additionalProperties: true
+          description: Ids for deep links, e.g. requestId
+        readAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }

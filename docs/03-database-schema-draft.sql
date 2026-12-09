@@ -18,7 +18,7 @@ CREATE TABLE users (
                                     CHECK (status IN ('ACTIVE','SUSPENDED','DELETED')),
     full_name          varchar(120) NOT NULL,
     email              citext       NOT NULL,
-    phone              varchar(20)  NOT NULL,
+    phone              varchar(20),            -- NULL only after account deletion
     password_hash      varchar(100) NOT NULL,
     token_version      integer      NOT NULL DEFAULT 0 CHECK (token_version >= 0),
     country_code       char(2)      NOT NULL DEFAULT 'LK',
@@ -32,7 +32,8 @@ CREATE TABLE users (
     updated_at         timestamptz  NOT NULL DEFAULT now(),
     deleted_at         timestamptz,
     CONSTRAINT ux_users_email UNIQUE (email),
-    CONSTRAINT ck_users_deleted CHECK ((status = 'DELETED') = (deleted_at IS NOT NULL))
+    CONSTRAINT ck_users_deleted CHECK ((status = 'DELETED') = (deleted_at IS NOT NULL)),
+    CONSTRAINT ck_users_phone   CHECK (status = 'DELETED' OR phone IS NOT NULL)
 );
 
 CREATE TABLE refresh_tokens (
@@ -155,8 +156,8 @@ CREATE TABLE providers (
     provider_type        varchar(20)   NOT NULL CHECK (provider_type IN
                            ('GARAGE','MOBILE_MECHANIC','TOWING','BATTERY','TYRE','OTHER')),
     description          varchar(1000),
-    phone                varchar(20)   NOT NULL,
-    address_line         varchar(200)  NOT NULL,
+    phone                varchar(20),             -- NULL only when CLOSED (account deleted)
+    address_line         varchar(200),            -- NULL only when CLOSED
     city                 varchar(80)   NOT NULL,
     district             varchar(80)   NOT NULL,
     country_code         char(2)       NOT NULL DEFAULT 'LK',
@@ -165,7 +166,10 @@ CREATE TABLE providers (
     offers_roadside      boolean       NOT NULL DEFAULT false,
     accepting_requests   boolean       NOT NULL DEFAULT false,
     verification_status  varchar(12)   NOT NULL DEFAULT 'DRAFT' CHECK (verification_status IN
-                           ('DRAFT','PENDING','APPROVED','REJECTED','SUSPENDED')),
+                           ('DRAFT','PENDING','APPROVED','REJECTED','SUSPENDED','CLOSED')),
+    -- DB-A: concurrent-job capacity. active_jobs is maintained ONLY by trigger trg_requests_active_jobs
+    max_concurrent_jobs  smallint      NOT NULL DEFAULT 1 CHECK (max_concurrent_jobs BETWEEN 1 AND 20),
+    active_jobs          smallint      NOT NULL DEFAULT 0,
     rejection_reason     varchar(500),
     submitted_at         timestamptz,
     verified_at          timestamptz,
@@ -179,6 +183,9 @@ CREATE TABLE providers (
     created_at           timestamptz   NOT NULL DEFAULT now(),
     updated_at           timestamptz   NOT NULL DEFAULT now(),
     CONSTRAINT ux_providers_owner UNIQUE (owner_user_id),
+    -- DB-A: the database itself refuses more accepted active jobs than the capacity, even under races
+    CONSTRAINT ck_providers_capacity CHECK (active_jobs >= 0 AND active_jobs <= max_concurrent_jobs),
+    CONSTRAINT ck_providers_contact  CHECK (verification_status = 'CLOSED' OR (phone IS NOT NULL AND address_line IS NOT NULL)),
     CONSTRAINT ck_providers_rejected_reason CHECK (verification_status <> 'REJECTED' OR rejection_reason IS NOT NULL)
 );
 -- Spatial index only on searchable providers (smaller and faster)
@@ -305,7 +312,7 @@ CREATE TABLE assistance_request_attempts (
     responded_at   timestamptz,
     reject_reason  varchar(300),
     withdraw_reason varchar(30) CHECK (withdraw_reason IN
-                     ('REQUEST_CANCELLED','REQUEST_EXPIRED','PROVIDER_SUSPENDED')),
+                     ('REQUEST_CANCELLED','REQUEST_EXPIRED','PROVIDER_SUSPENDED','PROVIDER_AT_CAPACITY')),
     CONSTRAINT ck_attempts_deadline CHECK (expires_at > offered_at),
     CONSTRAINT ck_attempts_open     CHECK ((status = 'OFFERED') = (responded_at IS NULL)),
     CONSTRAINT ck_attempts_withdraw CHECK ((status = 'WITHDRAWN') = (withdraw_reason IS NOT NULL)),
@@ -327,7 +334,7 @@ CREATE TABLE request_status_history (
     to_status      varchar(12)  NOT NULL,
     actor_type     varchar(10)  NOT NULL CHECK (actor_type IN ('CUSTOMER','PROVIDER','SYSTEM','ADMIN')),
     actor_user_id  uuid         REFERENCES users(id) ON DELETE RESTRICT,
-    reason         varchar(300),
+    reason_code    varchar(40),   -- a code only (e.g. CUSTOMER_CANCELLED, OFFER_TIMED_OUT); never free text, so history holds no personal data
     created_at     timestamptz  NOT NULL DEFAULT now(),
     CONSTRAINT ck_history_actor CHECK ((actor_type = 'SYSTEM') = (actor_user_id IS NULL))
 );
@@ -414,18 +421,123 @@ CREATE TABLE admin_audit_log (
 CREATE INDEX ix_audit_target  ON admin_audit_log (target_type, target_id, created_at DESC);
 CREATE INDEX ix_audit_created ON admin_audit_log (created_at DESC);
 
--- History and audit rows are append-only: they can never be edited.
+-- =====================================================================
+-- 9. Integrity triggers (DB-A capacity, DB-D derived statistics, DB-E protection)
+-- =====================================================================
+
+-- 9.1 DB-A: keep providers.active_jobs in step with accepted active requests.
+-- Runs inside the same transaction as the status change: if the transaction
+-- rolls back, the count rolls back too (no double counting on retries).
+CREATE FUNCTION trg_requests_active_jobs() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    old_active boolean := false;
+    new_active boolean := false;
+BEGIN
+    IF TG_OP IN ('UPDATE','DELETE') THEN
+        old_active := OLD.status IN ('ACCEPTED','ON_THE_WAY','ARRIVED','IN_PROGRESS') AND OLD.assigned_provider_id IS NOT NULL;
+    END IF;
+    IF TG_OP IN ('INSERT','UPDATE') THEN
+        new_active := NEW.status IN ('ACCEPTED','ON_THE_WAY','ARRIVED','IN_PROGRESS') AND NEW.assigned_provider_id IS NOT NULL;
+    END IF;
+    IF old_active AND (NOT new_active OR OLD.assigned_provider_id IS DISTINCT FROM NEW.assigned_provider_id) THEN
+        UPDATE providers SET active_jobs = active_jobs - 1 WHERE id = OLD.assigned_provider_id;
+    END IF;
+    IF new_active AND (NOT old_active OR OLD.assigned_provider_id IS DISTINCT FROM NEW.assigned_provider_id) THEN
+        -- ck_providers_capacity rejects this if the provider is already full
+        UPDATE providers SET active_jobs = active_jobs + 1 WHERE id = NEW.assigned_provider_id;
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER trg_requests_active_jobs
+    AFTER INSERT OR UPDATE OF status, assigned_provider_id OR DELETE ON assistance_requests
+    FOR EACH ROW EXECUTE FUNCTION trg_requests_active_jobs();
+
+-- 9.2 DB-D: offer counters (accepted / rejected / timed out) follow the attempts table.
+CREATE FUNCTION trg_attempts_counters() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP IN ('UPDATE','DELETE') AND OLD.status IN ('ACCEPTED','REJECTED','TIMED_OUT') THEN
+        UPDATE providers SET
+            offers_accepted  = offers_accepted  - (OLD.status = 'ACCEPTED')::int,
+            offers_rejected  = offers_rejected  - (OLD.status = 'REJECTED')::int,
+            offers_timed_out = offers_timed_out - (OLD.status = 'TIMED_OUT')::int
+        WHERE id = OLD.provider_id;
+    END IF;
+    IF TG_OP IN ('INSERT','UPDATE') AND NEW.status IN ('ACCEPTED','REJECTED','TIMED_OUT') THEN
+        UPDATE providers SET
+            offers_accepted  = offers_accepted  + (NEW.status = 'ACCEPTED')::int,
+            offers_rejected  = offers_rejected  + (NEW.status = 'REJECTED')::int,
+            offers_timed_out = offers_timed_out + (NEW.status = 'TIMED_OUT')::int
+        WHERE id = NEW.provider_id;
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER trg_attempts_counters
+    AFTER INSERT OR UPDATE OF status OR DELETE ON assistance_request_attempts
+    FOR EACH ROW EXECUTE FUNCTION trg_attempts_counters();
+
+-- 9.3 DB-D: rating average and count are recomputed from the VISIBLE reviews
+-- (exact recount, so they can never drift).
+CREATE FUNCTION trg_reviews_rating() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE pid uuid := COALESCE(NEW.provider_id, OLD.provider_id);
+BEGIN
+    UPDATE providers p SET
+        rating_count = s.cnt,
+        rating_avg   = COALESCE(s.avg, 0)
+    FROM (SELECT count(*)::int AS cnt, round(avg(rating)::numeric, 2) AS avg
+            FROM reviews WHERE provider_id = pid AND status = 'VISIBLE') s
+    WHERE p.id = pid;
+    RETURN NULL;
+END $$;
+CREATE TRIGGER trg_reviews_rating
+    AFTER INSERT OR UPDATE OF status, rating OR DELETE ON reviews
+    FOR EACH ROW EXECUTE FUNCTION trg_reviews_rating();
+
+-- 9.4 DB-D: reconciliation - compares cached values with the source records.
+-- Any row returned is a mismatch. Checked nightly by ReconciliationJob.
+CREATE VIEW v_provider_stats_mismatch AS
+SELECT p.id AS provider_id,
+       p.active_jobs,       a.active_jobs      AS actual_active_jobs,
+       p.offers_accepted,   o.accepted         AS actual_offers_accepted,
+       p.offers_rejected,   o.rejected         AS actual_offers_rejected,
+       p.offers_timed_out,  o.timed_out        AS actual_offers_timed_out,
+       p.rating_count,      r.cnt              AS actual_rating_count,
+       p.rating_avg,        r.avg              AS actual_rating_avg
+FROM providers p
+LEFT JOIN LATERAL (SELECT count(*)::int AS active_jobs FROM assistance_requests
+                   WHERE assigned_provider_id = p.id
+                     AND status IN ('ACCEPTED','ON_THE_WAY','ARRIVED','IN_PROGRESS')) a ON true
+LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE status = 'ACCEPTED')::int  AS accepted,
+                          count(*) FILTER (WHERE status = 'REJECTED')::int  AS rejected,
+                          count(*) FILTER (WHERE status = 'TIMED_OUT')::int AS timed_out
+                   FROM assistance_request_attempts WHERE provider_id = p.id) o ON true
+LEFT JOIN LATERAL (SELECT count(*)::int AS cnt, COALESCE(round(avg(rating)::numeric, 2), 0) AS avg
+                   FROM reviews WHERE provider_id = p.id AND status = 'VISIBLE') r ON true
+WHERE p.active_jobs      <> a.active_jobs
+   OR p.offers_accepted  <> o.accepted
+   OR p.offers_rejected  <> o.rejected
+   OR p.offers_timed_out <> o.timed_out
+   OR p.rating_count     <> r.cnt
+   OR p.rating_avg       <> r.avg;
+
+-- 9.5 DB-E: protected records. Rows can never be EDITED; they can be DELETED
+-- only by the retention job once older than the retention period (provisional:
+-- 3 years, to be confirmed in the M11 legal review; changed by a new migration).
 CREATE FUNCTION forbid_update() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    RAISE EXCEPTION 'Table % is append-only: UPDATE is not allowed', TG_TABLE_NAME;
+    RAISE EXCEPTION 'Table % is protected: UPDATE is not allowed', TG_TABLE_NAME;
+END $$;
+CREATE FUNCTION allow_delete_after_retention() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.created_at > now() - interval '3 years' THEN
+        RAISE EXCEPTION 'Table % is protected: rows younger than the retention period cannot be deleted', TG_TABLE_NAME;
+    END IF;
+    RETURN OLD;
 END $$;
 CREATE TRIGGER trg_history_no_update BEFORE UPDATE ON request_status_history
     FOR EACH ROW EXECUTE FUNCTION forbid_update();
+CREATE TRIGGER trg_history_retention BEFORE DELETE ON request_status_history
+    FOR EACH ROW EXECUTE FUNCTION allow_delete_after_retention();
 CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON admin_audit_log
     FOR EACH ROW EXECUTE FUNCTION forbid_update();
-CREATE FUNCTION forbid_delete() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-    RAISE EXCEPTION 'Table % is append-only: DELETE is not allowed', TG_TABLE_NAME;
-END $$;
-CREATE TRIGGER trg_audit_no_delete BEFORE DELETE ON admin_audit_log
-    FOR EACH ROW EXECUTE FUNCTION forbid_delete();
+CREATE TRIGGER trg_audit_retention BEFORE DELETE ON admin_audit_log
+    FOR EACH ROW EXECUTE FUNCTION allow_delete_after_retention();

@@ -3,15 +3,17 @@
 | | |
 |---|---|
 | **Document** | `docs/02-architecture.md` |
-| **Version** | **1.0, approved** 2026-12-09 |
+| **Version** | **1.1, approved** 2026-12-09 |
+| **Date** | 2026-12-09 |
+| **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.1 | 2026-12-09 | Aligned with database design v1.0: provider capacity in the safety layers (§5.2), `ReconciliationJob` (§5.4), error code `PROVIDER_AT_CAPACITY` (§5.5) |
 | 1.0 | 2026-12-09 | Approved with conditions on rate limiting (§5.8), session revocation and admin security (§5.9), and provider-independent, cost-conscious hosting (§7, ADR-14) |
 | 0.1 | 2026-12-09 | First draft |
-| **Date** | 2026-12-09 |
-| **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
+
 
 > **What this document is for.** The earlier documents describe *what* AutoRescue does. This one decides *how it's built*: which programs exist, how they talk, where each piece of code lives, how data is protected, and how it runs in production. It records **every major decision with its reason and the alternatives rejected**, so that in six months you (or another developer) can understand why things are the way they are. Implementation from M2 onwards must follow this document. Changing it requires a new decision record (Section 6).
 
@@ -237,6 +239,7 @@ UPDATE assistance_request_attempts
 | **Partial unique index:** one `OFFERED` attempt per request | Two providers offered at once (BR-07) |
 | **UNIQUE (request_id, provider_id)** | Offering the same provider twice (BR-07) |
 | **UNIQUE (customer_id, idempotency_key)** | Duplicates from retries (FR-ASSIST-13) |
+| **Capacity check** `CHECK (active_jobs <= max_concurrent_jobs)`, with `active_jobs` kept by a trigger | A provider being assigned more simultaneous jobs than their capacity, even when two acceptances race (DB-A) |
 | **`SELECT … FOR UPDATE SKIP LOCKED`** in schedulers | Two scheduler runs (or two instances) handling the same row |
 
 The allowed transitions themselves are defined **once**, in the `domain` package of `assistance`, as a table of *(from → to, allowed actor)*. Every change goes through it. Full table in `docs/04-request-state-machine.md` (step 8).
@@ -265,6 +268,7 @@ flowchart LR
 | `OfferTimeoutJob` | 10 s | `OFFERED` attempts past their deadline → `TIMED_OUT` → offer-next | UC-40, SD-07, NFR-PERF-03 |
 | `RequestExpiryJob` | 10 s | `PENDING` requests past their expiry → `EXPIRED`, open attempt `WITHDRAWN` | UC-41, SD-07 |
 | `OutboxDispatcher` | 5 s | Send `PENDING` outbox messages, retry, give up after the maximum | UC-42, SD-09 |
+| `ReconciliationJob` | daily, 03:30 Asia/Colombo | Compare derived provider statistics with the original records; log, audit and correct any mismatch | database §5.5 (DB-D) |
 | `RetentionJob` | daily, 03:00 Asia/Colombo | Apply SRS 6.2: round old coordinates, delete old notifications, expired tokens | UC-43, NFR-PRIV-03 |
 
 All jobs lock their rows with `FOR UPDATE SKIP LOCKED` and process small batches. They can run on more than one instance later without extra tools.
@@ -273,7 +277,7 @@ All jobs lock their rows with `FOR UPDATE SKIP LOCKED` and process small batches
 
 - REST under `/api/v1`, JSON, UTC ISO-8601 times. OpenAPI generated with springdoc.
 - **One error format:** RFC 9457 `ProblemDetail` with a stable `code` field.
-- Codes so far: `VALIDATION_ERROR`, `RATE_LIMITED`, `EMAIL_ALREADY_REGISTERED`, `ACTIVE_REQUEST_EXISTS`, `PROVIDER_NOT_ELIGIBLE`, `PROVIDER_NOT_ACCEPTING`, and the **seven approved on 2026-12-09:** `ACCOUNT_DISABLED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`, `RESET_TOKEN_INVALID`, `OFFER_NO_LONGER_AVAILABLE`, `ILLEGAL_TRANSITION`, `CANCEL_NOT_ALLOWED`. **All of them must appear in the API specification (M1 step 7).**
+- Codes so far: `VALIDATION_ERROR`, `RATE_LIMITED`, `EMAIL_ALREADY_REGISTERED`, `ACTIVE_REQUEST_EXISTS`, `PROVIDER_NOT_ELIGIBLE`, `PROVIDER_NOT_ACCEPTING`, and the **seven approved on 2026-12-09:** `ACCOUNT_DISABLED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`, `RESET_TOKEN_INVALID`, `OFFER_NO_LONGER_AVAILABLE`, `ILLEGAL_TRANSITION`, `CANCEL_NOT_ALLOWED`, plus `PROVIDER_AT_CAPACITY` (from database decision DB-A). **All of them must appear in the API specification (M1 step 7).**
 
 ### 5.6 Configuration (all overridable with environment variables)
 
