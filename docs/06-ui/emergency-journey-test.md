@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/06-ui/emergency-journey-test.md` |
-| **Version** | 1.0, for M1 review |
+| **Version** | 1.0.1, approved at M1 sign-off |
 | **Date** | 2026-12-09 |
 | **Tests** | Mockups (canvas "AutoRescue App Mockups (M1)"), design system v1.0, SRS v1.0.5, API v1.2, state machine v1.0 |
 | **Repeated in** | M8 (Flutter build: real devices + network throttling) and M12 (pre-launch) — the same IDs become manual test cases |
@@ -65,7 +65,7 @@ Result key: **PASS** = designed answer exists and is shown in the mockups · **P
 | ET-16 | Night | Dark theme | Emergency orange becomes #FB923C with **dark** text (8.3:1); warning banners dark brown with light text (11.4:1); all pairs WCAG AA | Boards on "Dark theme and offline" | UI-4, NFR-ACC-01 | PASS |
 | ET-17 | — | Screen reader (TalkBack) | Call buttons say "Call Police emergency, 119"; countdown is a timer announced every 30 s, not every second; icons have labels | Mockup markup (aria-labels) | NFR-ACC-01 | PASS (rule) — verify in M8 |
 | ET-18 | — | Font size 200% | Text wraps, nothing cut off; scrolling content area with fixed action bar | All phone screens | NFR-USE-02 | PASS (rule) — verify in M8 |
-| ET-19 | — | Admin enters a bad number or removes the last one | Refused by validation and by the database trigger (`EMERGENCY_CONTACTS_EMPTY`); the app also ignores an empty or invalid list and keeps its last good copy | A12 edit form (error shown) | UI-7, FR-ADMIN-10 | PASS |
+| ET-19 | — | Admin enters a bad number or removes the last one | Refused by A12 form validation and, as a last line of defence, by a database trigger (the database error EMERGENCY_CONTACTS_EMPTY, shown in A12 as a plain message; it is not an API error code because only the admin website edits contacts); the app also ignores an empty or invalid list and keeps its last good copy | A12 edit form (error shown) | UI-7, FR-ADMIN-10 | PASS |
 | ET-20 | — | Support contacts not yet provided | No number is shown; banner text says contact details come later; app hides support details while the list is empty | A12 empty state, S17 support | UI-5 | PASS |
 | ET-21 | — | One request already open | Second send refused with `ACTIVE_REQUEST_EXISTS` → "You already have an open request · See it" | S16, State = refused | BR-09 | PASS |
 | ET-22 | — | Arrival time questions | No arrival times anywhere, distances say "approx." | S05, S15, S17 | P4, FR-DISC-09 | **FIXED** (ETAs removed from S15 and S17 during this test) |

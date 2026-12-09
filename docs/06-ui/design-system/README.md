@@ -2,7 +2,7 @@
 
 AutoRescue helps stranded drivers in Sri Lanka find a nearby garage or mechanic and get help fast. The design has one job: stay calm, clear and quick when the person using it is stressed, on a roadside, often in bright sun or at night, with a weak signal.
 
-Status: **v1.0 for M1 review** (December 2026). Decisions UI-1 to UI-7 approved. Source of truth for the Flutter app (M8+), the Thymeleaf admin and promo material. A copy of every file lives in the repo at `docs/06-ui/design-system/`.
+Status: **v1.0, approved at M1 sign-off** (December 2026), subject to a final visual review during M8. Decisions UI-1 to UI-7 approved. Source of truth for the Flutter app (M8+), the Thymeleaf admin and promo material. A copy of every file lives in the repo at `docs/06-ui/design-system/`.
 
 ## 1. Principles
 
@@ -72,13 +72,23 @@ Button · EmergencyButton (with emergency contact row) · ProviderCard · TextFi
 
 ## 7. Logo
 
-The mark is a road vanishing toward the horizon with an orange location pin above it, on a deep-blue rounded tile: "help, on your road".
+The mark is a road vanishing toward the horizon with an orange location pin above it, on a deep-blue rounded tile: "help, on your road". The wordmark is Noto Sans Bold converted to outlines, so it needs no font.
 
-- **Files:** `autorescue-mark.svg` (app icon, splash, favicon), `autorescue-horizontal.svg` (login/registration header, website, admin, promo), `autorescue-app-icon-foreground.svg` (Android adaptive-icon foreground inside the 66% safe zone; background layer = `primary` #123C8C).
-- **Clear space:** at least the pin's diameter on all sides. **Minimum size:** 24px mark, 120px wide horizontal logo.
-- **Wordmark:** "Auto" in deep blue #123C8C, "Rescue" in #C2410C, Noto Sans Bold. On dark grounds use the mark tile alone or a white wordmark.
-- Don't: recolour the pin blue, stretch, add shadows/gradients, or place the blue tile on a blue photo.
-- Status: original design, created for AutoRescue in M1. A trademark search in Sri Lanka is recommended before launch (listed in the M1 review package).
+| File | Use |
+| --- | --- |
+| `autorescue-mark.svg` | App icon, splash, social avatar: 40 px and up |
+| `autorescue-mark-small.svg` | 32 px and below (favicon, small UI): no lane dashes, which turn to noise when small |
+| `autorescue-horizontal.svg` | Login/registration header, website, admin header, promo, on **light** backgrounds |
+| `autorescue-horizontal-on-dark.svg` | The same on **dark** backgrounds: "Auto" white, "Rescue" #FB923C |
+| `autorescue-app-icon-foreground.svg` | Android adaptive-icon foreground, inside the 66 dp safe circle; background layer = `primary` #123C8C |
+| `autorescue-app-icon-monochrome.svg` | Android 13+ themed-icon layer (one colour; the system tints it) |
+| `autorescue-notification-icon.svg` | Status-bar notification icon: white silhouette on transparent |
+
+Checked at 16, 20, 24, 32, 48 and 72 px on white, the light and dark app backgrounds, brand blue and a dark launcher; in round and rounded-square launcher masks; as a themed icon; and in the status bar.
+
+- **Clear space:** at least the pin's diameter on all sides. **Minimum size:** 16 px (small mark), 120 px wide (horizontal logo).
+- Don't: recolour the pin blue, stretch, add shadows or gradients, or use the light-background horizontal logo on a dark background.
+- Status: original design created for AutoRescue in M1; approved subject to final branding review. A trademark search in Sri Lanka and a Google Play name check come before launch (M12-BRD-01).
 
 ## 8. Voice and writing
 

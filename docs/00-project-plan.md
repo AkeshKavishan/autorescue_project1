@@ -1,13 +1,14 @@
-# AutoRescue — Project Plan & Architecture (v0.9)
+# AutoRescue — Project Plan & Architecture (v1.0)
 
-> Status: **Decisions D1–D8 confirmed** (see the end of this file). M0 (environment setup) is in progress.
+> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **Next: M2, which starts only after the owner confirms the GitHub push.**
 > This file is the living source of truth. When a requirement changes, update it here first.
-> Last updated: 2026-12-08
+> Last updated: 2026-12-09
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v1.0 | 2026-12-09 | **M1 completed.** R-1: full scope kept, planning estimate **28–31 weeks** at ~17.5 h/week (548 task hours). R-2/R-3: design system, mockups and logo approved subject to a final visual and branding review in M8. R-4: SRS 1.0.5 and backlog 1.1 (79 tasks with priorities) approved. R-5: M2 starts after sign-off and a confirmed push. Sign-off report: `docs/09-m1-signoff.md` |
 | v0.9 | 2026-12-09 | M1 steps 9–10 done, waiting for final M1 approval: UI v1.0 (UI-1…UI-7 applied), design system, logo, 18 clickable mockups + dark/offline boards, emergency-journey test (22 scenarios, 3 gaps fixed), development backlog M2–M12 (79 tasks, ~548 h). SRS v1.0.5, architecture v1.4, database v1.2, API v1.2 (emergency and support contacts). Review package: `docs/08-m1-review.md` |
 | v0.8 | 2026-12-09 | State machines v1.0 approved (SM-1…SM-5 with conditions): suspension handling with replacement requests and support interventions, no backward steps, provider-only completion. Database v1.1, API v1.1, SRS v1.0.4, architecture v1.3 aligned; 47 database tests incl. suspension-versus-acceptance races |
 | v0.7 | 2026-12-09 | API specification v1.0 approved (API-1…API-7 with conditions): 43 paths / 50 operations (plan's 40 paths + 3 new), 31 error codes (8 approved + 23 supporting), roles and SRS links on every operation, 0 lint warnings. SRS v1.0.3 (FR-AUTH-12, FR-REV-05), architecture v1.2. Step 8 state machines drafted. **The endpoint table in §6A is superseded by `docs/05-api/`** |
@@ -681,10 +682,12 @@ Errors: `409 ACTIVE_REQUEST_EXISTS`, `422 PROVIDER_NOT_ELIGIBLE`, `422 PROVIDER_
 
 Rough estimates assume about 15–20 hours per week. They are planning guesses, not promises.
 
+> **Approved planning estimate (R-1, 2026-12-09): 28–31 weeks for M2–M12** at about 17.5 h/week, full scope kept. The task-level estimate per milestone (hours, dependencies, priorities, "done when") is in `docs/07-dev-backlog.md` and replaces the "Est." column below, which is kept as the original guess.
+
 | # | Milestone | Main output | Depends on | Est. |
 |---|---|---|---|---|
-| **M0** | Environment & repo | Tools installed, repo skeleton, PostgreSQL 17 + PostGIS 3.5 in Docker Compose, first commit on GitHub | — | 1 wk |
-| **M1** | Design docs | SRS-lite, use cases, final SQL schema, full OpenAPI draft, both state machines (request + attempt), wireframes (Figma), design tokens | M0 | 2 wks |
+| **M0** ✅ | Environment & repo | Tools installed, repo skeleton, PostgreSQL 17 + PostGIS 3.5 in Docker Compose, first commit on GitHub | — | 1 wk |
+| **M1** ✅ | Design docs | **Completed 2026-12-09.** SRS, use cases, activity and sequence diagrams, architecture, database + validated schema, OpenAPI, state machines, screens + design system + logo + clickable mockups, emergency-journey test, development backlog | M0 | 2 wks |
 | **M2** | Backend foundation | Spring Boot project (**Java 21, Maven Wrapper**), Flyway V1, `ProblemDetail` error handling, springdoc Swagger UI, health check, Testcontainers with PostGIS, GitHub Actions CI | M1 | 1 wk |
 | **M3** | Auth & users | Register, login, refresh (rotating, hashed), logout, `/users/me`, **two security filter chains** (API JWT + admin session), role-based access (CUSTOMER/PROVIDER/ADMIN), rate limiting | M2 | 1.5 wks |
 | **M4** | Catalog & vehicles | Seeded categories, fuel types, brands, models, services, problems; vehicle CRUD | M3 | 1 wk |
@@ -818,11 +821,11 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 
 **Next:** M1, the design docs (SRS, use cases, activity and sequence diagrams, architecture, database, OpenAPI, state machines, screen designs, task backlog).
 
-## 10b. M1 progress — Software design & documentation
+## 10b. M1 — Software design & documentation: ✅ COMPLETED 2026-12-09
 
 | Step | Deliverable | File | Status |
 |---|---|---|---|
-| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.5 (1.0.4 approved; 1.0.5 adds the approved UI-4/5/7 items) |
+| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.5 approved (R-4) |
 | 2 | Use-case model | `docs/uml/use-cases.md` | ✅ v1.0 approved |
 | 3 | Activity diagrams | `docs/uml/activity-diagrams.md` | ✅ v1.0 approved |
 | 4 | Sequence diagrams (incl. outbox SD-09) | `docs/uml/sequence-diagrams.md` | ✅ v1.1 approved |
@@ -830,12 +833,22 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 | 6 | Database design + validated schema draft (47 tests) | `docs/03-database.md`, `docs/03-database-schema-draft.sql` | ✅ v1.1 approved 2026-12-09 |
 | 7 | API specification (OpenAPI): 43 paths, 50 operations, 31 error codes incl. the 8 approved | `docs/05-api/openapi.yaml`, `docs/05-api/README.md` | ✅ v1.1 approved 2026-12-09 |
 | 8 | Request and attempt state machines (model-checked, race-tested) | `docs/04-request-state-machine.md` | ✅ v1.0 approved 2026-12-09 |
-| 9 | Screens, design system, logo, clickable mockups, emergency-journey test | `docs/06-ui/` | ✅ v1.0, waiting for final M1 approval |
-| 10 | Development task backlog (M2–M12) | `docs/07-dev-backlog.md` | ✅ v1.0, waiting for final M1 approval |
+| 9 | Screens, design system, logo, clickable mockups, emergency-journey test | `docs/06-ui/` | ✅ v1.0.1 approved (R-2, R-3: final visual/branding review in M8) |
+| 10 | Development task backlog (M2–M12) | `docs/07-dev-backlog.md` | ✅ v1.1 approved (R-1, R-4) |
 
 > Where Sections 5–6 of this plan differ in detail from `docs/02-architecture.md` or `docs/03-database.md`, **those documents win**: they are the approved, more recent design.
 
 ---
+
+## M1 sign-off decisions (2026-12-09)
+
+| # | Decision | Final detail |
+|---|---|---|
+| R-1 | Schedule | Full scope kept; planning estimate 28–31 weeks at ~17.5 h/week. Security, emergency-flow, offline and performance testing are never cut to save time |
+| R-2 | Design system and mockups | Approved, subject to a final visual review; screens must stay consistent with the SRS and the emergency-journey requirements |
+| R-3 | Logo | AutoRescue name and logo direction approved, subject to a final branding review; must work at small Android icon sizes and on light and dark backgrounds |
+| R-4 | SRS and backlog | SRS 1.0.5 and the 79-task backlog approved, subject to a final consistency check (done: `docs/09-m1-signoff.md` §2) |
+| R-5 | Start of M2 | Only after the owner reviews the sign-off report and confirms the GitHub push; then one small task at a time, explained step by step |
 
 ## Confirmed decisions (2026-12-08)
 

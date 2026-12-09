@@ -5,7 +5,7 @@
 | **Document** | `docs/08-m1-review.md` |
 | **Date** | 2026-12-09 |
 | **Milestone** | M1 — Software design and documentation |
-| **Status** | All 10 steps delivered. **Waiting for your final approval.** No application code has been written |
+| **Status** | **Approved 2026-12-09** with decisions R-1…R-5. Final record: `docs/09-m1-signoff.md` |
 
 > **What I need from you:** review this page, click through the mockups, then answer the five questions in §5. After your approval, M2 (backend foundation) starts with task M2-BE-01.
 

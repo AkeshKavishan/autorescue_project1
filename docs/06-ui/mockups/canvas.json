@@ -1,344 +1,358 @@
 {
- "v": 3,
- "createdOnFiles": {
-  "v": 1,
-  "at": "2026-12-09T05:32:59Z"
- },
- "title": "AutoRescue App Mockups (M1)",
- "launch": {
-  "view": "canvas",
-  "page": "overview"
- },
- "pages": [
-  {
-   "id": "overview",
-   "name": "Overview"
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "A04_ProviderReview.dc.html": {
+      "expand": "fill",
+      "h": 880,
+      "is_interactive": true,
+      "page": "admin",
+      "title": "A04 Provider review",
+      "w": 1280,
+      "x": 0,
+      "y": 1000
+    },
+    "A06_NeedsSupport.dc.html": {
+      "expand": "fill",
+      "h": 880,
+      "is_interactive": true,
+      "page": "admin",
+      "title": "A06 Needs support",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "A12_EmergencyContacts.dc.html": {
+      "expand": "fill",
+      "h": 880,
+      "is_interactive": true,
+      "page": "admin",
+      "title": "A12 Emergency & support contacts",
+      "w": 1280,
+      "x": 0,
+      "y": 2000
+    },
+    "Dark_P07_Offer.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "themes",
+      "title": "P07 Offer · dark",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Dark_S03_Home.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "themes",
+      "title": "S03 Home · dark",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Dark_S12_Offline.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "themes",
+      "title": "S12 Safety · dark · offline",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Dark_S17_Support.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "themes",
+      "title": "S17 Status · dark · support banner",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Light_S12_Offline.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "themes",
+      "title": "S12 Safety · light · offline",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 920,
+      "is_interactive": true,
+      "page": "overview",
+      "title": "AutoRescue M1 mockups: start here",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "P01_BusinessDetails.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "provider",
+      "title": "P01 Business details",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "P06_Dashboard.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "provider",
+      "title": "P06 Dashboard",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "P07_Offer.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "provider",
+      "title": "P07 Offer",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "P08_ActiveJob.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "provider",
+      "title": "P08 Active job",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "S03_Home.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "customer",
+      "title": "S03 Home",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "S04_FindGarage.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "customer",
+      "title": "S04 Find a garage",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "S05_Results.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "customer",
+      "title": "S05 Results",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "S06_ProviderDetails.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "customer",
+      "title": "S06 Provider details",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "S12_Safety.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S12 Safety (tap 2)",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "S13_Problem.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S13 Vehicle + problem (tap 3)",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "S14_Location.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S14 Confirm location (tap 4)",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "S15_ChooseProvider.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S15 Choose provider (tap 5)",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "S16_ConfirmSend.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S16 Confirm & send (tap 6)",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "S17_RequestStatus.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S17 Request status",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "S18_Alternatives.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "emergency",
+      "title": "S18 Alternatives",
+      "w": 390,
+      "x": 2820,
+      "y": 0
+    }
   },
-  {
-   "id": "customer",
-   "name": "Customer: discovery"
+  "createdOnFiles": {
+    "at": "2026-12-09T05:32:59Z",
+    "v": 1
   },
-  {
-   "id": "emergency",
-   "name": "Customer: emergency flow"
+  "designSystems": [
+    {
+      "artifact": "https://claude.ai/artifact/4J7cLVPVsbnrMVAS6a1frE",
+      "copiedAt": "2026-12-09T05:32:59Z",
+      "namespace": "autorescue",
+      "title": "AutoRescue Design System",
+      "version": "1796794306-f19b"
+    }
+  ],
+  "launch": {
+    "page": "overview",
+    "view": "canvas"
   },
-  {
-   "id": "provider",
-   "name": "Provider"
+  "noteOrder": [
+    "t_customer",
+    "t_emergency",
+    "t_provider",
+    "t_themes",
+    "t_admin",
+    "n_themes"
+  ],
+  "notes": {
+    "n_themes": {
+      "fill": "blue",
+      "page": "themes",
+      "text": "Every phone screen has Tweaks: Theme (light/dark) and, where relevant, State and Connection. These five boards pin the riskiest combinations so they can be reviewed side by side.",
+      "w": 460,
+      "x": 0,
+      "y": 920
+    },
+    "t_admin": {
+      "kind": "title1",
+      "maxW": 1280,
+      "page": "admin",
+      "text": "Admin website (Thymeleaf)",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_customer": {
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "customer",
+      "text": "Customer: discovery",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_emergency": {
+      "kind": "title1",
+      "maxW": 3210,
+      "page": "emergency",
+      "text": "Customer: emergency flow",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_provider": {
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "provider",
+      "text": "Provider",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_themes": {
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "themes",
+      "text": "Dark theme and offline",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
   },
-  {
-   "id": "admin",
-   "name": "Admin website"
-  },
-  {
-   "id": "themes",
-   "name": "Dark theme and offline"
-  }
- ],
- "boards": {
-  "Main.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1280,
-   "h": 920,
-   "title": "AutoRescue M1 mockups: start here",
-   "page": "overview",
-   "is_interactive": true
-  },
-  "S03_Home.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S03 Home",
-   "page": "customer",
-   "is_interactive": true
-  },
-  "S04_FindGarage.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S04 Find a garage",
-   "page": "customer",
-   "is_interactive": true
-  },
-  "S05_Results.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S05 Results",
-   "page": "customer",
-   "is_interactive": true
-  },
-  "S06_ProviderDetails.dc.html": {
-   "x": 1410,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S06 Provider details",
-   "page": "customer",
-   "is_interactive": true
-  },
-  "S12_Safety.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S12 Safety (tap 2)",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "S13_Problem.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S13 Vehicle + problem (tap 3)",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "S14_Location.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S14 Confirm location (tap 4)",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "S15_ChooseProvider.dc.html": {
-   "x": 1410,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S15 Choose provider (tap 5)",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "S16_ConfirmSend.dc.html": {
-   "x": 1880,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S16 Confirm & send (tap 6)",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "S17_RequestStatus.dc.html": {
-   "x": 2350,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S17 Request status",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "S18_Alternatives.dc.html": {
-   "x": 2820,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S18 Alternatives",
-   "page": "emergency",
-   "is_interactive": true
-  },
-  "P01_BusinessDetails.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "P01 Business details",
-   "page": "provider",
-   "is_interactive": true
-  },
-  "P06_Dashboard.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "P06 Dashboard",
-   "page": "provider",
-   "is_interactive": true
-  },
-  "P07_Offer.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "P07 Offer",
-   "page": "provider",
-   "is_interactive": true
-  },
-  "P08_ActiveJob.dc.html": {
-   "x": 1410,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "P08 Active job",
-   "page": "provider",
-   "is_interactive": true
-  },
-  "Dark_S03_Home.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S03 Home \u00b7 dark",
-   "page": "themes",
-   "is_interactive": true
-  },
-  "Dark_S12_Offline.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S12 Safety \u00b7 dark \u00b7 offline",
-   "page": "themes",
-   "is_interactive": true
-  },
-  "Light_S12_Offline.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S12 Safety \u00b7 light \u00b7 offline",
-   "page": "themes",
-   "is_interactive": true
-  },
-  "Dark_S17_Support.dc.html": {
-   "x": 1410,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "S17 Status \u00b7 dark \u00b7 support banner",
-   "page": "themes",
-   "is_interactive": true
-  },
-  "Dark_P07_Offer.dc.html": {
-   "x": 1880,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "P07 Offer \u00b7 dark",
-   "page": "themes",
-   "is_interactive": true
-  },
-  "A06_NeedsSupport.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1280,
-   "h": 880,
-   "title": "A06 Needs support",
-   "page": "admin",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "A04_ProviderReview.dc.html": {
-   "x": 0,
-   "y": 1000,
-   "w": 1280,
-   "h": 880,
-   "title": "A04 Provider review",
-   "page": "admin",
-   "expand": "fill",
-   "is_interactive": true
-  },
-  "A12_EmergencyContacts.dc.html": {
-   "x": 0,
-   "y": 2000,
-   "w": 1280,
-   "h": 880,
-   "title": "A12 Emergency & support contacts",
-   "page": "admin",
-   "expand": "fill",
-   "is_interactive": true
-  }
- },
- "order": [
-  "Main.dc.html",
-  "S03_Home.dc.html",
-  "S04_FindGarage.dc.html",
-  "S05_Results.dc.html",
-  "S06_ProviderDetails.dc.html",
-  "S12_Safety.dc.html",
-  "S13_Problem.dc.html",
-  "S14_Location.dc.html",
-  "S15_ChooseProvider.dc.html",
-  "S16_ConfirmSend.dc.html",
-  "S17_RequestStatus.dc.html",
-  "S18_Alternatives.dc.html",
-  "P01_BusinessDetails.dc.html",
-  "P06_Dashboard.dc.html",
-  "P07_Offer.dc.html",
-  "P08_ActiveJob.dc.html",
-  "Dark_S03_Home.dc.html",
-  "Dark_S12_Offline.dc.html",
-  "Light_S12_Offline.dc.html",
-  "Dark_S17_Support.dc.html",
-  "Dark_P07_Offer.dc.html",
-  "A06_NeedsSupport.dc.html",
-  "A04_ProviderReview.dc.html",
-  "A12_EmergencyContacts.dc.html"
- ],
- "notes": {
-  "t_customer": {
-   "x": 0,
-   "y": -300,
-   "text": "Customer: discovery",
-   "kind": "title1",
-   "maxW": 1800,
-   "page": "customer"
-  },
-  "t_emergency": {
-   "x": 0,
-   "y": -300,
-   "text": "Customer: emergency flow",
-   "kind": "title1",
-   "maxW": 3210,
-   "page": "emergency"
-  },
-  "t_provider": {
-   "x": 0,
-   "y": -300,
-   "text": "Provider",
-   "kind": "title1",
-   "maxW": 1800,
-   "page": "provider"
-  },
-  "t_themes": {
-   "x": 0,
-   "y": -300,
-   "text": "Dark theme and offline",
-   "kind": "title1",
-   "maxW": 2270,
-   "page": "themes"
-  },
-  "t_admin": {
-   "x": 0,
-   "y": -300,
-   "text": "Admin website (Thymeleaf)",
-   "kind": "title1",
-   "maxW": 1280,
-   "page": "admin"
-  },
-  "n_themes": {
-   "x": 0,
-   "y": 920,
-   "text": "Every phone screen has Tweaks: Theme (light/dark) and, where relevant, State and Connection. These five boards pin the riskiest combinations so they can be reviewed side by side.",
-   "w": 460,
-   "page": "themes",
-   "fill": "blue"
-  }
- },
- "designSystems": [
-  {
-   "title": "AutoRescue Design System",
-   "namespace": "autorescue",
-   "artifact": "https://claude.ai/artifact/4J7cLVPVsbnrMVAS6a1frE",
-   "version": "1796794306-f19b",
-   "copiedAt": "2026-12-09T05:32:59Z"
-  }
- ]
+  "order": [
+    "Main.dc.html",
+    "S03_Home.dc.html",
+    "S04_FindGarage.dc.html",
+    "S05_Results.dc.html",
+    "S06_ProviderDetails.dc.html",
+    "S12_Safety.dc.html",
+    "S13_Problem.dc.html",
+    "S14_Location.dc.html",
+    "S15_ChooseProvider.dc.html",
+    "S16_ConfirmSend.dc.html",
+    "S17_RequestStatus.dc.html",
+    "S18_Alternatives.dc.html",
+    "P01_BusinessDetails.dc.html",
+    "P06_Dashboard.dc.html",
+    "P07_Offer.dc.html",
+    "P08_ActiveJob.dc.html",
+    "Dark_S03_Home.dc.html",
+    "Dark_S12_Offline.dc.html",
+    "Light_S12_Offline.dc.html",
+    "Dark_S17_Support.dc.html",
+    "Dark_P07_Offer.dc.html",
+    "A06_NeedsSupport.dc.html",
+    "A04_ProviderReview.dc.html",
+    "A12_EmergencyContacts.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview"
+    },
+    {
+      "id": "customer",
+      "name": "Customer: discovery"
+    },
+    {
+      "id": "emergency",
+      "name": "Customer: emergency flow"
+    },
+    {
+      "id": "provider",
+      "name": "Provider"
+    },
+    {
+      "id": "admin",
+      "name": "Admin website"
+    },
+    {
+      "id": "themes",
+      "name": "Dark theme and offline"
+    }
+  ],
+  "title": "AutoRescue App Mockups (M1)"
 }

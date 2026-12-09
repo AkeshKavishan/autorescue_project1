@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/06-ui/README.md` |
-| **Version** | 1.0, **for final M1 review** (UI-1…UI-7 approved 2026-12-09) |
+| **Version** | 1.0.1, **approved at M1 sign-off** 2026-12-09 (UI-1…UI-7; R-2 and R-3 subject to a final visual and branding review in M8) |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.5 · use cases v1.0 · activity diagrams v1.0 · state machines v1.0 · API v1.2 · architecture v1.4 · database v1.2 |
 | **Design files** | Design system, logo, mockups and the emergency-journey test: §9–§11. Copies of every file are in this folder |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-12-09 | Screens, navigation, states, decisions UI-1…UI-7 proposed |
 | 1.0 | 2026-12-09 | UI-1…UI-7 approved and applied: design system, logo, 18 mockups (+ dark/offline boards), A12 contacts page, S22 theme choice, support placeholders, emergency-journey test |
+| 1.0.1 | 2026-12-09 | M1 sign-off consistency check: S17 "Message" button and S06 "Share" removed (not in the SRS); P08 now starts at ACCEPTED with "I'm on my way" (matches R8 in the state machine); logo set completed for small sizes and dark backgrounds (§11) |
 
 ---
 
@@ -254,14 +255,19 @@ Sample names and figures are invented for the mockups. Support numbers are place
 
 ## 11. Logo (UI-6)
 
-A road vanishing to the horizon with an orange location pin above it, on a deep-blue rounded tile: "help, on your road". Original design made for AutoRescue in M1; a trademark and Google Play name check is planned for M12.
+A road vanishing to the horizon with an orange location pin above it, on a deep-blue rounded tile: "help, on your road". Original design made for AutoRescue in M1. All files and the size and background rules are in `brand/README.md`. Copies of the SVGs are also in `design-system/assets/Logos/`.
 
-| File (`design-system/assets/`) | Use |
+| Need | File (`brand/`) |
 |---|---|
-| `Logos/autorescue-mark.svg` | App icon, splash, favicon, social avatar |
-| `Logos/autorescue-horizontal.svg` | Login/registration header, website, admin header, promo |
-| `Logos/autorescue-app-icon-foreground.svg` | Android adaptive icon foreground (background layer #123C8C) |
-| `brand/png/` | Ready-made PNGs: launcher icons 48–192 px, Play Store icon 512 px, horizontal logo |
+| App icon, splash (40 px and up) | `autorescue-mark.svg` |
+| Favicon and anything 32 px and below | `autorescue-mark-small.svg` |
+| Login, website, admin, promo on light backgrounds | `autorescue-horizontal.svg` |
+| The same on dark backgrounds | `autorescue-horizontal-on-dark.svg` |
+| Android adaptive icon (foreground + #123C8C background) and Android 13 themed icon | `autorescue-app-icon-foreground.svg`, `autorescue-app-icon-monochrome.svg` |
+| Status-bar notification icon | `autorescue-notification-icon.svg` |
+| Ready-made PNGs | `png/` |
+
+**Checked (R-3):** 16–72 px on white, the light and dark app backgrounds, brand blue and a dark launcher; round and rounded-square launcher masks; themed icon; status bar. See `brand/logo-check-light-dark-small-sizes.png`. At 16 px the lane dashes turned to noise, so the small mark drops them. The blue horizontal wordmark disappeared on dark backgrounds, so there is a dark-background version. A trademark and Google Play name check is planned for M12 (M12-BRD-01).
 
 ## 12. Emergency journey test
 

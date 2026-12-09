@@ -3,9 +3,12 @@
 | | |
 |---|---|
 | **Document** | `docs/07-dev-backlog.md` |
-| **Version** | 1.0, **for final M1 review** |
+| **Version** | 1.1, **approved at M1 sign-off** (R-1, R-4) |
 | **Date** | 2026-12-09 |
 | **Built from** | Plan v0.9 §7 · SRS v1.0.5 · architecture v1.4 · database v1.2 · API v1.2 · state machines v1.0 · UI v1.0 · emergency-journey test v1.0 |
+
+> **Priority.** **P1** = must be done before the release it belongs to (MVP-A or MVP-B), including every security, emergency-flow, offline and performance test. **P2** = useful, and could move to after launch only with your approval. Only one task is P2 today: M10-ADM-01.
+> **Order.** Milestones follow the critical path below. Inside a milestone, tasks are listed in working order; a task starts only when everything in its "Depends on" column is done.
 
 > **How to read it.** Each task has an ID `M<milestone>-<area>-<nn>`, what it depends on, an estimate in hours, the requirements or decisions it implements, and **"Done when"**: the check that proves it is finished. Estimates are planning guesses at about 15–20 h per week (17.5 h used for the week figures). Nothing here starts until you approve M1. Tasks marked **needs your approval** involve installs, costs or publishing.
 
@@ -38,10 +41,7 @@ Areas: BE backend · DB database · AU auth · CAT catalogue · VEH vehicles · 
 | M12 | Testing and Play Store | 7 | 39 | 2.2 | 2–4 wks |
 | **Total** | | **79** | **548** | **31.3** | 21–26 wks |
 
-**Honest finding: the task-level estimate is higher than the plan.** Broken into tasks, the work is about **548 hours ≈ 31 weeks at 17.5 h/week** (about **27 weeks at 20 h/week**), against the plan's 21–26 weeks. M7 can overlap M8, which saves about 2 weeks on the calendar. The biggest differences are M2 (porting the 47+ database tests and CI), M8 (two themes, offline cache, 18 screens) and M9 (the 40 state-machine tests). **Recommendation:** keep the scope and update the plan's estimate to about 28–31 weeks. Alternatively, move the following to after launch to save roughly 3 weeks:
-- password reset (M3-AU-07);
-- the performance test (M6-PRF-01);
-- part of the admin pages (A02, A08).
+**Approved schedule (R-1, 2026-12-09):** keep the full scope. The planning estimate is **28–31 weeks** at about 17.5 hours per week (548 task hours; M7 overlaps M8, which saves about 2 weeks on the calendar). Security, emergency-flow, offline and performance testing are **not** to be removed to shorten the schedule.
 
 Google's closed-testing period in M12 adds calendar time that isn't work time.
 
@@ -53,157 +53,157 @@ Google's closed-testing period in M12 adds calendar time that isn't work time.
 
 **Goal:** A Spring Boot service that builds, tests and runs against PostGIS in CI, with the full database schema in place. **Starts after:** M1 approved. **Estimate:** 49 h ≈ 2.8 weeks (plan: 1 wk).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M2-BE-01 | Create Spring Boot 3 project (Java 21, Maven Wrapper), package-by-feature skeleton for the 10 modules | — | 4 | ADR-01, arch §4 | `./mvnw verify` green; module folders match arch §4 |
-| M2-BE-02 | ArchUnit rules: module boundaries, api→application→domain→infra direction, no cycles | M2-BE-01 | 4 | arch §4.2 | ArchUnit test fails on a planted violation, passes on clean code |
-| M2-DB-01 | Flyway V1 from `03-database-schema-draft.sql` v1.2 (26 tables, triggers, views, seeds incl. LK emergency numbers) | M2-BE-01 | 6 | DB v1.2 | Migration runs on empty PostGIS 17-3.5; schema diff vs draft = 0 |
-| M2-DB-02 | Port the 47 + UI-7 database tests to JUnit + Testcontainers (postgis/postgis:17-3.5) | M2-DB-01 | 10 | DB §9, SM §9.2 | All DB tests pass in CI; capacity, retention, anonymisation and emergency-not-empty triggers covered |
-| M2-BE-03 | RFC 9457 `ProblemDetail` handler with `code`; the 31 error codes as an enum + mapping table | M2-BE-01 | 4 | API §5 | Unit test per code; unknown exceptions → 500 without stack trace |
-| M2-BE-04 | springdoc OpenAPI: serve the contract; contract test that the running API matches `openapi.yaml` v1.2 | M2-BE-01 | 5 | API-1…7 | Diff test in CI; Swagger UI only in dev profile |
-| M2-BE-05 | Config: profiles (dev/test/prod), `.env` loading, secrets never in git; health `/actuator/health` | M2-BE-01 | 3 | NFR-SEC-05 | Health returns UP with DB check; no secret in repo (gitleaks scan) |
-| M2-BE-06 | Transactional outbox table + 5 s dispatcher skeleton (no channels yet) | M2-DB-01 | 6 | ADR outbox, SD-09 | Message written in same tx; dispatcher retries; test with rollback writes nothing |
-| M2-OPS-01 | GitHub Actions CI: build, unit + Testcontainers tests, ArchUnit, OpenAPI lint (redocly), gitleaks | M2-DB-02 | 5 | NFR-MAINT-01 | CI green on main; badge in README |
-| M2-DOC-01 | README: how to run backend locally (Docker Compose + mvnw); update plan and BACKLOG | M2-OPS-01 | 2 | — | A fresh clone runs in ≤ 10 commands |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M2-BE-01 | P1 | Create Spring Boot 3 project (Java 21, Maven Wrapper), package-by-feature skeleton for the 10 modules | — | 4 | ADR-01, arch §4 | `./mvnw verify` green; module folders match arch §4 |
+| M2-BE-02 | P1 | ArchUnit rules: module boundaries, api→application→domain→infra direction, no cycles | M2-BE-01 | 4 | arch §4.2 | ArchUnit test fails on a planted violation, passes on clean code |
+| M2-DB-01 | P1 | Flyway V1 from `03-database-schema-draft.sql` v1.2 (26 tables, triggers, views, seeds incl. LK emergency numbers) | M2-BE-01 | 6 | DB v1.2 | Migration runs on empty PostGIS 17-3.5; schema diff vs draft = 0 |
+| M2-DB-02 | P1 | Port the 47 + UI-7 database tests to JUnit + Testcontainers (postgis/postgis:17-3.5) | M2-DB-01 | 10 | DB §9, SM §9.2 | All DB tests pass in CI; capacity, retention, anonymisation and emergency-not-empty triggers covered |
+| M2-BE-03 | P1 | RFC 9457 `ProblemDetail` handler with `code`; the 31 error codes as an enum + mapping table | M2-BE-01 | 4 | API §5 | Unit test per code; unknown exceptions → 500 without stack trace |
+| M2-BE-04 | P1 | springdoc OpenAPI: serve the contract; contract test that the running API matches `openapi.yaml` v1.2 | M2-BE-01 | 5 | API-1…7 | Diff test in CI; Swagger UI only in dev profile |
+| M2-BE-05 | P1 | Config: profiles (dev/test/prod), `.env` loading, secrets never in git; health `/actuator/health` | M2-BE-01 | 3 | NFR-SEC-05 | Health returns UP with DB check; no secret in repo (gitleaks scan) |
+| M2-BE-06 | P1 | Transactional outbox table + 5 s dispatcher skeleton (no channels yet) | M2-DB-01 | 6 | ADR outbox, SD-09 | Message written in same tx; dispatcher retries; test with rollback writes nothing |
+| M2-OPS-01 | P1 | GitHub Actions CI: build, unit + Testcontainers tests, ArchUnit, OpenAPI lint (redocly), gitleaks | M2-DB-02 | 5 | NFR-MAINT-01 | CI green on main; badge in README |
+| M2-DOC-01 | P1 | README: how to run backend locally (Docker Compose + mvnw); update plan and BACKLOG | M2-OPS-01 | 2 | — | A fresh clone runs in ≤ 10 commands |
 
 ## M3 — Auth and users
 
 **Goal:** Secure registration, login, token rotation and the two security chains. **Starts after:** M2. **Estimate:** 50 h ≈ 2.9 weeks (plan: 1.5 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M3-AU-01 | Users domain + registration (role, name, email, phone, password, 18+ and terms flags) | M2 | 6 | FR-AUTH-01…03, 10 | Validation errors per field; duplicate email → 409; password hashed (BCrypt/Argon2) |
-| M3-AU-02 | Login + JWT access token (15 min, HS256, `tv` claim) + refresh token rotation with family id and reuse detection | M3-AU-01 | 10 | FR-AUTH-04…06, ADR auth, SD-01/02 | Reuse of an old refresh token revokes the family and bumps token_version (test) |
-| M3-AU-03 | Two security filter chains: `/api/v1/**` stateless JWT; `/admin/**` session + CSRF, 30 min idle / 8 h absolute | M3-AU-02 | 8 | arch §5.9 | Chain tests: JWT rejected on /admin, session rejected on /api; CSRF required |
-| M3-AU-04 | Token-version check: 30 s cache for API, every request for admin; logout; `SESSION_REVOKED`, `TOKEN_EXPIRED`, `ACCOUNT_DISABLED` | M3-AU-03 | 5 | FR-AUTH-07, approved codes | Disabled user blocked within 30 s on API and immediately on admin |
-| M3-AU-05 | Rate limiting: Bucket4j behind `RateLimiter` interface, Caffeine-bounded (1 h idle eviction) for login, register, reset, public search | M3-AU-02 | 5 | NFR-SEC-03 | Limits return 429 `RATE_LIMITED` with Retry-After; memory bounded test |
-| M3-AU-06 | `/users/me` get/update, change password (bumps token_version), theme preference field | M3-AU-04 | 4 | FR-USER-01…02, FR-USER-05 | Other sessions revoked after password change |
-| M3-AU-07 | Password reset (MVP-B flag off until then): token, email port with log adapter | M3-AU-02 | 5 | FR-AUTH-08, `RESET_TOKEN_INVALID` | Token single-use, 30 min expiry, no user enumeration |
-| M3-AU-08 | Seed first admin from env on startup (no default password) | M3-AU-01 | 2 | NFR-SEC-05 | Fails to start in prod without admin env vars |
-| M3-TST-01 | Security tests: OWASP auth checklist (enumeration, brute force, JWT alg none, expired, tampered) | M3-AU-05 | 5 | NFR-SEC-01…04 | All pass in CI |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M3-AU-01 | P1 | Users domain + registration (role, name, email, phone, password, 18+ and terms flags) | M2 | 6 | FR-AUTH-01…03, 10 | Validation errors per field; duplicate email → 409; password hashed (BCrypt/Argon2) |
+| M3-AU-02 | P1 | Login + JWT access token (15 min, HS256, `tv` claim) + refresh token rotation with family id and reuse detection | M3-AU-01 | 10 | FR-AUTH-04…06, ADR auth, SD-01/02 | Reuse of an old refresh token revokes the family and bumps token_version (test) |
+| M3-AU-03 | P1 | Two security filter chains: `/api/v1/**` stateless JWT; `/admin/**` session + CSRF, 30 min idle / 8 h absolute | M3-AU-02 | 8 | arch §5.9 | Chain tests: JWT rejected on /admin, session rejected on /api; CSRF required |
+| M3-AU-04 | P1 | Token-version check: 30 s cache for API, every request for admin; logout; `SESSION_REVOKED`, `TOKEN_EXPIRED`, `ACCOUNT_DISABLED` | M3-AU-03 | 5 | FR-AUTH-07, approved codes | Disabled user blocked within 30 s on API and immediately on admin |
+| M3-AU-05 | P1 | Rate limiting: Bucket4j behind `RateLimiter` interface, Caffeine-bounded (1 h idle eviction) for login, register, reset, public search | M3-AU-02 | 5 | NFR-SEC-03 | Limits return 429 `RATE_LIMITED` with Retry-After; memory bounded test |
+| M3-AU-06 | P1 | `/users/me` get/update, change password (bumps token_version), theme preference field | M3-AU-04 | 4 | FR-USER-01…02, FR-USER-05 | Other sessions revoked after password change |
+| M3-AU-07 | P1 | Password reset (MVP-B flag off until then): token, email port with log adapter | M3-AU-02 | 5 | FR-AUTH-08, `RESET_TOKEN_INVALID` | Token single-use, 30 min expiry, no user enumeration |
+| M3-AU-08 | P1 | Seed first admin from env on startup (no default password) | M3-AU-01 | 2 | NFR-SEC-05 | Fails to start in prod without admin env vars |
+| M3-TST-01 | P1 | Security tests: OWASP auth checklist (enumeration, brute force, JWT alg none, expired, tampered) | M3-AU-05 | 5 | NFR-SEC-01…04 | All pass in CI |
 
 ## M4 — Catalogue and vehicles
 
 **Goal:** Reference data and customer vehicles. **Starts after:** M3. **Estimate:** 21 h ≈ 1.2 weeks (plan: 1 wk).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M4-CAT-01 | Catalogue read APIs: categories, fuel types, brands, models, services, problem types (+ problem→service) | M3 | 5 | FR-CAT-* | ETag/304 on catalogue; seeds from Flyway |
-| M4-CAT-02 | Emergency and support contacts: public GET with ETag, admin service with audit and validation | M3, M2-DB-01 | 6 | FR-ADMIN-10, UI-7, API v1.2 | Never returns empty for LK; invalid number refused; audit row per change; support list may be empty |
-| M4-VEH-01 | Vehicle CRUD for customers (category, fuel, brand/model or Other, year) | M4-CAT-01 | 6 | FR-VEH-01…04 | Only owner can see/edit; delete blocked when used by an active request |
-| M4-TST-01 | API tests for catalogue, contacts and vehicles vs OpenAPI | M4-VEH-01 | 4 | API-1 | Contract tests green |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M4-CAT-01 | P1 | Catalogue read APIs: categories, fuel types, brands, models, services, problem types (+ problem→service) | M3 | 5 | FR-CAT-* | ETag/304 on catalogue; seeds from Flyway |
+| M4-CAT-02 | P1 | Emergency and support contacts: public GET with ETag, admin service with audit and validation | M3, M2-DB-01 | 6 | FR-ADMIN-10, UI-7, API v1.2 | Never returns empty for LK; invalid number refused; audit row per change; support list may be empty |
+| M4-VEH-01 | P1 | Vehicle CRUD for customers (category, fuel, brand/model or Other, year) | M4-CAT-01 | 6 | FR-VEH-01…04 | Only owner can see/edit; delete blocked when used by an active request |
+| M4-TST-01 | P1 | API tests for catalogue, contacts and vehicles vs OpenAPI | M4-VEH-01 | 4 | API-1 | Contract tests green |
 
 ## M5 — Providers
 
 **Goal:** Provider onboarding, verification data and availability. **Starts after:** M4. **Estimate:** 40 h ≈ 2.3 weeks (plan: 2 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M5-PRV-01 | Provider profile create/update: type, phone, address, location (geography), service radius, roadside flag, capacity | M4 | 8 | FR-PROV-01, DB-A | `PROVIDER_PROFILE_EXISTS`; location inside Sri Lanka bounds |
-| M5-PRV-02 | Services and vehicle compatibility (category × fuel, 'all fuels') | M5-PRV-01 | 6 | FR-PROV-02, 03 | Replace-all semantics; validation |
-| M5-PRV-03 | Opening hours incl. overnight and 24 h; 'open now' in Asia/Colombo | M5-PRV-01 | 6 | FR-PROV-04, DB-B | Overnight edge tests (23:00–02:00) |
-| M5-PRV-04 | Document upload (PDF/JPG/PNG ≤ 5 MB) to local storage port; virus-safe content-type checks | M5-PRV-01 | 8 | FR-PROV-06 | Magic-byte check; files outside web root; size limit |
-| M5-PRV-05 | Submit for review: `PROFILE_INCOMPLETE` with missing-item list; verification status | M5-PRV-04 | 4 | FR-PROV-07, API-2 | Checklist matches P04 design |
-| M5-PRV-06 | Availability switch + capacity settings; `PROVIDER_NOT_ACCEPTING` | M5-PRV-01 | 3 | FR-PROV-05, 11, SM-5 | Switching off keeps open offers (SM-T39 later) |
-| M5-TST-01 | Provider API tests + DB stats triggers check | M5-PRV-06 | 5 | DB-D | Reconciliation view empty after suite |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M5-PRV-01 | P1 | Provider profile create/update: type, phone, address, location (geography), service radius, roadside flag, capacity | M4 | 8 | FR-PROV-01, DB-A | `PROVIDER_PROFILE_EXISTS`; location inside Sri Lanka bounds |
+| M5-PRV-02 | P1 | Services and vehicle compatibility (category × fuel, 'all fuels') | M5-PRV-01 | 6 | FR-PROV-02, 03 | Replace-all semantics; validation |
+| M5-PRV-03 | P1 | Opening hours incl. overnight and 24 h; 'open now' in Asia/Colombo | M5-PRV-01 | 6 | FR-PROV-04, DB-B | Overnight edge tests (23:00–02:00) |
+| M5-PRV-04 | P1 | Document upload (PDF/JPG/PNG ≤ 5 MB) to local storage port; virus-safe content-type checks | M5-PRV-01 | 8 | FR-PROV-06 | Magic-byte check; files outside web root; size limit |
+| M5-PRV-05 | P1 | Submit for review: `PROFILE_INCOMPLETE` with missing-item list; verification status | M5-PRV-04 | 4 | FR-PROV-07, API-2 | Checklist matches P04 design |
+| M5-PRV-06 | P1 | Availability switch + capacity settings; `PROVIDER_NOT_ACCEPTING` | M5-PRV-01 | 3 | FR-PROV-05, 11, SM-5 | Switching off keeps open offers (SM-T39 later) |
+| M5-TST-01 | P1 | Provider API tests + DB stats triggers check | M5-PRV-06 | 5 | DB-D | Reconciliation view empty after suite |
 
 ## M6 — Discovery API
 
 **Goal:** Fast, honest nearby search. **Starts after:** M5. **Estimate:** 25 h ≈ 1.4 weeks (plan: 1.5 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M6-DSC-01 | Nearby search: two `ST_DWithin` conditions (search radius + provider service radius), filters (vehicle, fuel, service, open now) | M5 | 10 | FR-DISC-01…05 | EXPLAIN shows GiST index use; Colombo→Kandy fixture distances |
-| M6-DSC-02 | Ranking (distance, open now, roadside, rating) + 'why matched' text; distances rounded, 'approx.' | M6-DSC-01 | 6 | FR-DISC-06…09, P4 | No ETA field anywhere in the response |
-| M6-DSC-03 | Provider details + public reviews (first names only) | M6-DSC-01 | 4 | FR-DISC-07, FR-REV-05 | No phone of customers, no full names leaked |
-| M6-PRF-01 | Performance test: 10 k providers, p95 < 300 ms on dev laptop | M6-DSC-02 | 5 | NFR-PERF-01 | k6/Gatling report saved in docs |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M6-DSC-01 | P1 | Nearby search: two `ST_DWithin` conditions (search radius + provider service radius), filters (vehicle, fuel, service, open now) | M5 | 10 | FR-DISC-01…05 | EXPLAIN shows GiST index use; Colombo→Kandy fixture distances |
+| M6-DSC-02 | P1 | Ranking (distance, open now, roadside, rating) + 'why matched' text; distances rounded, 'approx.' | M6-DSC-01 | 6 | FR-DISC-06…09, P4 | No ETA field anywhere in the response |
+| M6-DSC-03 | P1 | Provider details + public reviews (first names only) | M6-DSC-01 | 4 | FR-DISC-07, FR-REV-05 | No phone of customers, no full names leaked |
+| M6-PRF-01 | P1 | Performance test: 10 k providers, p95 < 300 ms on dev laptop | M6-DSC-02 | 5 | NFR-PERF-01 | k6/Gatling report saved in docs |
 
 ## M7 — Admin website (MVP-A)
 
 **Goal:** Thymeleaf admin for verification, suspension, contacts and audit. **Starts after:** M5 (parallel with M8). **Estimate:** 33 h ≈ 1.9 weeks (plan: 1 wk).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M7-ADM-01 | Admin layout from the design system (bundle.css tokens), login, lockout | M3-AU-03 | 6 | A01, design system | Keyboard and contrast check (AA) |
-| M7-ADM-02 | Verification queue + provider review (documents viewer, approve / reject with reason) | M5-PRV-05 | 8 | A03, A04, FR-ADMIN-02 | Audit row; provider notified via outbox |
-| M7-ADM-03 | Users & providers search, suspend (with preview of affected requests) / reactivate | M7-ADM-01 | 8 | A05, FR-ADMIN-03, 08, SM-1 | Suspension rules wired once M9 exists (feature flag) |
-| M7-ADM-04 | A12 Emergency & support contacts page | M4-CAT-02 | 5 | A12, UI-5, UI-7 | Cannot empty LK list; 'not yet verified' warning while dates empty |
-| M7-ADM-05 | Catalogue management + audit log search | M7-ADM-01 | 6 | A10, A11, FR-ADMIN-05, 06 | Every admin write appears in audit log |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M7-ADM-01 | P1 | Admin layout from the design system (bundle.css tokens), login, lockout | M3-AU-03 | 6 | A01, design system | Keyboard and contrast check (AA) |
+| M7-ADM-02 | P1 | Verification queue + provider review (documents viewer, approve / reject with reason) | M5-PRV-05 | 8 | A03, A04, FR-ADMIN-02 | Audit row; provider notified via outbox |
+| M7-ADM-03 | P1 | Users & providers search, suspend (with preview of affected requests) / reactivate | M7-ADM-01 | 8 | A05, FR-ADMIN-03, 08, SM-1 | Suspension rules wired once M9 exists (feature flag) |
+| M7-ADM-04 | P1 | A12 Emergency & support contacts page | M4-CAT-02 | 5 | A12, UI-5, UI-7 | Cannot empty LK list; 'not yet verified' warning while dates empty |
+| M7-ADM-05 | P1 | Catalogue management + audit log search | M7-ADM-01 | 6 | A10, A11, FR-ADMIN-05, 06 | Every admin write appears in audit log |
 
 ## M8 — Flutter app — MVP-A
 
 **Goal:** Discovery app for customers and onboarding for providers, both themes, offline-safe basics. **Starts after:** M3–M6 (UI shells may start after M1). **Estimate:** 113 h ≈ 6.5 weeks (plan: 4 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M8-ENV-01 | Install Flutter SDK, Android Studio, Android SDK, emulator; `flutter doctor` clean (needs your approval for installs) | — | 4 | D9 | flutter doctor all green on your PC |
-| M8-UI-01 | Theme from `tokens.json`: light (default) + dark ThemeData, Noto Sans + Sinhala/Tamil, **bundled** Material Symbols icons (no network font) | M8-ENV-01 | 8 | UI-1, UI-4, design system | Golden tests light/dark; icons render in airplane mode |
-| M8-UI-02 | Component library: Button, EmergencyButton, ProviderCard, TextField, StatusChip, Banner, Countdown, BottomNav | M8-UI-01 | 12 | design system components | Widget tests incl. semantics labels and 200% text scale |
-| M8-APP-01 | App shell, routing, API client (generated from OpenAPI), secure token storage, error mapping to friendly messages | M8-UI-01 | 10 | API, NFR-SEC | Refresh rotation handled; 401→login |
-| M8-APP-02 | S01 splash, S02 onboarding, S07 login, S08 register (18+), S09 reset (flagged) | M8-APP-01 | 10 | FR-AUTH-* | Matches mockups; errors per API code |
-| M8-APP-03 | S03 Home (visitor/member), S04 find, S05 results list + Google Maps, S06 details, call/directions intents | M8-APP-01 | 16 | FR-DISC-*, mockups S03–S06 | Visitor can search without account; 'approx.' distances |
-| M8-APP-04 | S10/S11 vehicles, S22 profile & settings (Appearance: Light/Dark/System, language placeholder, support contacts hidden when empty) | M8-APP-01 | 8 | FR-VEH-*, FR-USER-*, UI-5 | Theme choice persists |
-| M8-APP-05 | Provider onboarding P01–P05 (map pin + radius slider), P10 business profile | M8-APP-01 | 14 | FR-PROV-* | Matches P01 mockup |
-| M8-OFF-01 | Offline cache: emergency list (bundled + cached, validated), last search results, catalogue, vehicles, last request state | M8-APP-03 | 8 | NFR-REL-03, 04, ET-02…05 | Airplane-mode tests ET-02, ET-03 pass |
-| M8-APP-06 | S12 safety screen with server emergency numbers (bundled fallback, offline label) | M8-OFF-01 | 4 | FR-ASSIST-16, UI-3 | Works offline; 2 taps to call from Home |
-| M8-TST-01 | Widget + golden tests for the 18 mockup screens built so far (light + dark) | M8-APP-06 | 8 | UI-4 | Goldens committed |
-| M8-TST-02 | Accessibility pass: TalkBack, 200% font, contrast | M8-TST-01 | 4 | NFR-ACC-01, ET-17, ET-18 | Checklist signed |
-| M8-TST-03 | Network tests ET-02…ET-07 on emulator profiles (EDGE, airplane) | M8-OFF-01 | 4 | emergency-journey-test | Results table updated |
-| M8-REL-01 | MVP-A internal demo build on your phone | all M8 | 3 | Milestone ✅ | Demo checklist passed |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M8-ENV-01 | P1 | Install Flutter SDK, Android Studio, Android SDK, emulator; `flutter doctor` clean (needs your approval for installs) | — | 4 | D9 | flutter doctor all green on your PC |
+| M8-UI-01 | P1 | Theme from `tokens.json`: light (default) + dark ThemeData, Noto Sans + Sinhala/Tamil, **bundled** Material Symbols icons (no network font) | M8-ENV-01 | 8 | UI-1, UI-4, design system | Golden tests light/dark; icons render in airplane mode |
+| M8-UI-02 | P1 | Component library: Button, EmergencyButton, ProviderCard, TextField, StatusChip, Banner, Countdown, BottomNav | M8-UI-01 | 12 | design system components | Widget tests incl. semantics labels and 200% text scale |
+| M8-APP-01 | P1 | App shell, routing, API client (generated from OpenAPI), secure token storage, error mapping to friendly messages | M8-UI-01 | 10 | API, NFR-SEC | Refresh rotation handled; 401→login |
+| M8-APP-02 | P1 | S01 splash, S02 onboarding, S07 login, S08 register (18+), S09 reset (flagged) | M8-APP-01 | 10 | FR-AUTH-* | Matches mockups; errors per API code |
+| M8-APP-03 | P1 | S03 Home (visitor/member), S04 find, S05 results list + Google Maps, S06 details, call/directions intents | M8-APP-01 | 16 | FR-DISC-*, mockups S03–S06 | Visitor can search without account; 'approx.' distances |
+| M8-APP-04 | P1 | S10/S11 vehicles, S22 profile & settings (Appearance: Light/Dark/System, language placeholder, support contacts hidden when empty) | M8-APP-01 | 8 | FR-VEH-*, FR-USER-*, UI-5 | Theme choice persists |
+| M8-APP-05 | P1 | Provider onboarding P01–P05 (map pin + radius slider), P10 business profile | M8-APP-01 | 14 | FR-PROV-* | Matches P01 mockup |
+| M8-OFF-01 | P1 | Offline cache: emergency list (bundled + cached, validated), last search results, catalogue, vehicles, last request state | M8-APP-03 | 8 | NFR-REL-03, 04, ET-02…05 | Airplane-mode tests ET-02, ET-03 pass |
+| M8-APP-06 | P1 | S12 safety screen with server emergency numbers (bundled fallback, offline label) | M8-OFF-01 | 4 | FR-ASSIST-16, UI-3 | Works offline; 2 taps to call from Home |
+| M8-TST-01 | P1 | Widget + golden tests for the 18 mockup screens built so far (light + dark) | M8-APP-06 | 8 | UI-4 | Goldens committed |
+| M8-TST-02 | P1 | Accessibility pass: TalkBack, 200% font, contrast | M8-TST-01 | 4 | NFR-ACC-01, ET-17, ET-18 | Checklist signed |
+| M8-TST-03 | P1 | Network tests ET-02…ET-07 on emulator profiles (EDGE, airplane) | M8-OFF-01 | 4 | emergency-journey-test | Results table updated |
+| M8-REL-01 | P1 | MVP-A internal demo build on your phone | all M8 | 3 | Milestone ✅ | Demo checklist passed |
 
 ## M9 — Assistance requests (MVP-B core)
 
 **Goal:** The request/attempt state machines, scheduler, and both apps' emergency flows. **Starts after:** MVP-A. **Estimate:** 112 h ≈ 6.4 weeks (plan: 3–4 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M9-REQ-01 | Request + attempt domain, transitions R1–R16 / A1–A5 as atomic conditional UPDATEs + optimistic locking | MVP-A | 16 | SM v1.0 §3–4 | SM-T01…T19 pass |
-| M9-REQ-02 | Create request with Idempotency-Key, one active per customer, settings snapshot | M9-REQ-01 | 6 | FR-ASSIST-01…03, 13, BR-09, DB-C | Duplicate key returns same request; `ACTIVE_REQUEST_EXISTS` |
-| M9-REQ-03 | Offer-next routine + eligibility (capacity, approved, accepting, radius) | M9-REQ-01 | 10 | SM §5, D1, D5 | SM-T22…T24, T26, T27, T40 |
-| M9-REQ-04 | Schedulers (`FOR UPDATE SKIP LOCKED`): attempt timeout 2 min, request expiry 15 min | M9-REQ-03 | 8 | D2, D8 | SM-T20, T21 (100 runs), T25 |
-| M9-REQ-05 | Accept / reject / cancel / status steps; provider-only completion; no backward steps | M9-REQ-01 | 8 | FR-ASSIST-04…11, SM-3…4 | SM-T29, T38 |
-| M9-REQ-06 | Suspension handling: withdraw offers, replacement requests, support interventions; admin resolve (A06/A07) | M9-REQ-05, M7-ADM-03 | 14 | SM-1, FR-ADMIN-09 | SM-T33…T37 |
-| M9-REQ-07 | Timeline API + `/assistance-requests/my` | M9-REQ-01 | 4 | FR-ASSIST-15 | Includes every attempt |
-| M9-APP-01 | Customer flow S13–S18 incl. live countdown resynced from `expiresAt`, offline queue for send, reconnect banner | M9-REQ-07 | 20 | mockups S13–S18, ET-04…13 | Tap count 6 verified on device |
-| M9-APP-02 | Provider flow P06–P08: dashboard, offer with loud alert and countdown, active job steps | M9-REQ-05 | 16 | mockups P06–P08 | `OFFER_NO_LONGER_AVAILABLE`, `PROVIDER_AT_CAPACITY` states shown |
-| M9-TST-01 | Full SM test suite SM-T01…T40 + reconciliation (SM-T32) | M9-REQ-06 | 10 | SM §8 | All 40 pass in CI; 0 mismatches |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M9-REQ-01 | P1 | Request + attempt domain, transitions R1–R16 / A1–A5 as atomic conditional UPDATEs + optimistic locking | MVP-A | 16 | SM v1.0 §3–4 | SM-T01…T19 pass |
+| M9-REQ-02 | P1 | Create request with Idempotency-Key, one active per customer, settings snapshot | M9-REQ-01 | 6 | FR-ASSIST-01…03, 13, BR-09, DB-C | Duplicate key returns same request; `ACTIVE_REQUEST_EXISTS` |
+| M9-REQ-03 | P1 | Offer-next routine + eligibility (capacity, approved, accepting, radius) | M9-REQ-01 | 10 | SM §5, D1, D5 | SM-T22…T24, T26, T27, T40 |
+| M9-REQ-04 | P1 | Schedulers (`FOR UPDATE SKIP LOCKED`): attempt timeout 2 min, request expiry 15 min | M9-REQ-03 | 8 | D2, D8 | SM-T20, T21 (100 runs), T25 |
+| M9-REQ-05 | P1 | Accept / reject / cancel / status steps; provider-only completion; no backward steps | M9-REQ-01 | 8 | FR-ASSIST-04…11, SM-3…4 | SM-T29, T38 |
+| M9-REQ-06 | P1 | Suspension handling: withdraw offers, replacement requests, support interventions; admin resolve (A06/A07) | M9-REQ-05, M7-ADM-03 | 14 | SM-1, FR-ADMIN-09 | SM-T33…T37 |
+| M9-REQ-07 | P1 | Timeline API + `/assistance-requests/my` | M9-REQ-01 | 4 | FR-ASSIST-15 | Includes every attempt |
+| M9-APP-01 | P1 | Customer flow S13–S18 incl. live countdown resynced from `expiresAt`, offline queue for send, reconnect banner | M9-REQ-07 | 20 | mockups S13–S18, ET-04…13 | Tap count 6 verified on device |
+| M9-APP-02 | P1 | Provider flow P06–P08: dashboard, offer with loud alert and countdown, active job steps | M9-REQ-05 | 16 | mockups P06–P08 | `OFFER_NO_LONGER_AVAILABLE`, `PROVIDER_AT_CAPACITY` states shown |
+| M9-TST-01 | P1 | Full SM test suite SM-T01…T40 + reconciliation (SM-T32) | M9-REQ-06 | 10 | SM §8 | All 40 pass in CI; 0 mismatches |
 
 ## M10 — Notifications and reviews
 
 **Goal:** Push, inbox and reviews. **Starts after:** M9. **Estimate:** 30 h ≈ 1.7 weeks (plan: 1.5 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M10-NOT-01 | FCM integration via outbox channel, device tokens, retries | M9 | 8 | FR-NOTIF-01, SD-09 | At-least-once; dedupe on device |
-| M10-NOT-02 | Notifications inbox S21 + deep links; polling fallback ~10 s on S17 | M10-NOT-01 | 8 | FR-NOTIF-02 | Works when push is blocked |
-| M10-REV-01 | Reviews S19 + rating aggregates (triggers) + admin hide/unhide A09 | M9 | 8 | FR-REV-01…05, A09 | Stats reconciliation clean |
-| M10-ADM-01 | A02 dashboard, A08 requests monitor | M9 | 6 | FR-ADMIN-04, 07 | Shows open interventions and reconciliation status |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M10-NOT-01 | P1 | FCM integration via outbox channel, device tokens, retries | M9 | 8 | FR-NOTIF-01, SD-09 | At-least-once; dedupe on device |
+| M10-NOT-02 | P1 | Notifications inbox S21 + deep links; polling fallback ~10 s on S17 | M10-NOT-01 | 8 | FR-NOTIF-02 | Works when push is blocked |
+| M10-REV-01 | P1 | Reviews S19 + rating aggregates (triggers) + admin hide/unhide A09 | M9 | 8 | FR-REV-01…05, A09 | Stats reconciliation clean |
+| M10-ADM-01 | P2 | A02 dashboard, A08 requests monitor | M9 | 6 | FR-ADMIN-04, 07 | Shows open interventions and reconciliation status |
 
 ## M11 — Hardening and deployment
 
 **Goal:** Production-ready security, privacy, backups and hosting. **Starts after:** M10. **Estimate:** 36 h ≈ 2.1 weeks (plan: 2 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M11-SEC-01 | Security review: dependency scan, OWASP ZAP baseline, headers, secrets rotation plan | M10 | 8 | NFR-SEC-* | No high findings open |
-| M11-PRV-01 | Account deletion + anonymisation flow; privacy policy page; data-safety inventory | M10 | 8 | FR-USER-03, AD-08, DB-G | Deletion test matches retention policy |
-| M11-OPS-01 | Hosting cost comparison (2–3 providers), then VPS + HTTPS + Docker Compose prod — **needs your approval before any paid resource** | M10 | 10 | architecture hosting decision | Written comparison approved by you |
-| M11-OPS-02 | Backups (daily) + one tested restore; uptime monitoring; log retention | M11-OPS-01 | 6 | NFR-REL-01, 02 | Restore drill recorded |
-| M11-REL-01 | Signed release AAB (keystore kept by you, never in git) | M11-SEC-01 | 4 | Play requirements | AAB builds in CI with secrets from GitHub |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M11-SEC-01 | P1 | Security review: dependency scan, OWASP ZAP baseline, headers, secrets rotation plan | M10 | 8 | NFR-SEC-* | No high findings open |
+| M11-PRV-01 | P1 | Account deletion + anonymisation flow; privacy policy page; data-safety inventory | M10 | 8 | FR-USER-03, AD-08, DB-G | Deletion test matches retention policy |
+| M11-OPS-01 | P1 | Hosting cost comparison (2–3 providers), then VPS + HTTPS + Docker Compose prod — **needs your approval before any paid resource** | M10 | 10 | architecture hosting decision | Written comparison approved by you |
+| M11-OPS-02 | P1 | Backups (daily) + one tested restore; uptime monitoring; log retention | M11-OPS-01 | 6 | NFR-REL-01, 02 | Restore drill recorded |
+| M11-REL-01 | P1 | Signed release AAB (keystore kept by you, never in git) | M11-SEC-01 | 4 | Play requirements | AAB builds in CI with secrets from GitHub |
 
 ## M12 — Testing and Play Store
 
 **Goal:** Real-world test with providers and a store release. **Starts after:** M11. **Estimate:** 39 h ≈ 2.2 weeks (plan: 2–4 wks).
 
-| ID | Task | Depends on | Est. (h) | Implements | Done when |
-|---|---|---|---|---|---|
-| M12-DATA-01 | **Verify emergency numbers against official Sri Lankan sources**; set source + last-verified date in A12 | M11 | 3 | UI-7, FR-ADMIN-10 | Each row has an official source and date |
-| M12-DATA-02 | **You provide** support phone + WhatsApp; enter in A12 | — | 1 | UI-5 | Support banner shows real contacts |
-| M12-BRD-01 | Name and trademark check (Sri Lanka) + Google Play name availability for 'AutoRescue' | — | 3 | UI-6 | Result recorded; fallback name ready if needed |
-| M12-TST-01 | Field test with onboarded garages in Colombo (5–10 providers) | M11 | 16 | plan §3.1 | Issues triaged |
-| M12-TST-02 | Re-run emergency journey test ET-01…ET-22 on 2 real phones (one low-end) | M12-TST-01 | 6 | emergency-journey-test | All pass |
-| M12-STR-01 | Store listing (screens from mockups/app), Data safety form, closed testing track (Google's testing period) | M11-REL-01 | 8 | Play policy | Closed test running |
-| M12-REL-01 | Production release (your explicit approval) | M12-STR-01 | 2 | — | Live on Play Store |
+| ID | Pri. | Task | Depends on | Est. (h) | Implements | Done when |
+|---|---|---|---|---|---|---|
+| M12-DATA-01 | P1 | **Verify emergency numbers against official Sri Lankan sources**; set source + last-verified date in A12 | M11 | 3 | UI-7, FR-ADMIN-10 | Each row has an official source and date |
+| M12-DATA-02 | P1 | **You provide** support phone + WhatsApp; enter in A12 | — | 1 | UI-5 | Support banner shows real contacts |
+| M12-BRD-01 | P1 | Name and trademark check (Sri Lanka) + Google Play name availability for 'AutoRescue' | — | 3 | UI-6 | Result recorded; fallback name ready if needed |
+| M12-TST-01 | P1 | Field test with onboarded garages in Colombo (5–10 providers) | M11 | 16 | plan §3.1 | Issues triaged |
+| M12-TST-02 | P1 | Re-run emergency journey test ET-01…ET-22 on 2 real phones (one low-end) | M12-TST-01 | 6 | emergency-journey-test | All pass |
+| M12-STR-01 | P1 | Store listing (screens from mockups/app), Data safety form, closed testing track (Google's testing period) | M11-REL-01 | 8 | Play policy | Closed test running |
+| M12-REL-01 | P1 | Production release (your explicit approval) | M12-STR-01 | 2 | — | Live on Play Store |
 
 ## Things only you can do (tracked here so nothing blocks late)
 
