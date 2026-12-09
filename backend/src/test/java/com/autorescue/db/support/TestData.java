@@ -1,9 +1,13 @@
 package com.autorescue.db.support;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Set;
 import java.util.UUID;
 
@@ -129,6 +133,13 @@ public final class TestData {
 		return provider(user("PROVIDER"), "APPROVED");
 	}
 
+	/** A new APPROVED provider that can handle this many jobs at the same time (DB-A). */
+	public UUID approvedProviderWithCapacity(int maxConcurrentJobs) throws SQLException {
+		UUID provider = approvedProvider();
+		execute("UPDATE providers SET max_concurrent_jobs = ? WHERE id = ?", maxConcurrentJobs, provider);
+		return provider;
+	}
+
 	public UUID provider(UUID ownerUserId, String verificationStatus) throws SQLException {
 		return uuid("""
 				INSERT INTO providers (owner_user_id, business_name, provider_type, phone, address_line, city, district,
@@ -195,6 +206,39 @@ public final class TestData {
 				"WITHDRAWN".equals(status) ? "REQUEST_CANCELLED" : null);
 	}
 
+	/** A history entry written by a user (customer, provider or admin), created now. */
+	public void history(UUID request, String actorType, UUID actorUserId) throws SQLException {
+		execute("""
+				INSERT INTO request_status_history (request_id, from_status, to_status, actor_type, actor_user_id,
+				    reason_code)
+				VALUES (?, 'PENDING', 'CANCELLED', ?, ?, 'CUSTOMER_CANCELLED')""", request, actorType, actorUserId);
+	}
+
+	/** An admin audit entry, created the given number of days ago (0 = now). */
+	public long audit(UUID admin, int daysAgo) throws SQLException {
+		return number("""
+				INSERT INTO admin_audit_log (admin_user_id, action, target_type, target_id, reason, created_at)
+				VALUES (?, 'PROVIDER_APPROVED', 'PROVIDER', 'test-target', 'Test entry', now() - make_interval(days => ?))
+				RETURNING id""", admin, daysAgo);
+	}
+
+	/** Runs a test-data script from src/test/resources (several statements in one go). */
+	public void runScript(String resource) throws SQLException {
+		String sql;
+		try (InputStream in = TestData.class.getResourceAsStream(resource)) {
+			if (in == null) {
+				throw new IllegalStateException("Test resource not found: " + resource);
+			}
+			sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		}
+		catch (IOException ex) {
+			throw new IllegalStateException("Cannot read test resource " + resource, ex);
+		}
+		try (Statement statement = this.db.createStatement()) {
+			statement.execute(sql);
+		}
+	}
+
 	// ----- plain SQL --------------------------------------------------------------------------
 
 	/** Runs INSERT/UPDATE/DELETE with ? parameters; returns the number of rows changed. */
@@ -233,10 +277,16 @@ public final class TestData {
 
 	private PreparedStatement prepare(String sql, Object... parameters) throws SQLException {
 		PreparedStatement statement = this.db.prepareStatement(sql);
-		for (int i = 0; i < parameters.length; i++) {
-			statement.setObject(i + 1, parameters[i]);
+		try {
+			for (int i = 0; i < parameters.length; i++) {
+				statement.setObject(i + 1, parameters[i]);
+			}
+			return statement;
 		}
-		return statement;
+		catch (SQLException ex) {
+			statement.close();
+			throw ex;
+		}
 	}
 
 }

@@ -47,6 +47,17 @@ class DatabaseTestSupportSelfTest extends IsolatedDatabaseTest {
 	}
 
 	@Test
+	@DisplayName("The race helper fails when the other session is NOT waiting for a lock")
+	void raceHelperDetectsASessionThatIsNotBlocked() throws SQLException {
+		Connection idle = openSession();
+		int pid = Concurrency.backendPid(idle);
+
+		assertThatThrownBy(() -> Concurrency.awaitWaitingForLock(this.db, pid, 1))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("never waited for a lock");
+	}
+
+	@Test
 	@DisplayName("Each test database is a fresh copy of all migrations (V1, V2, V3)")
 	void eachTestDatabaseIsAFreshCopyOfTheMigrations() throws SQLException {
 		assertThat(this.data.text("SELECT current_database()")).startsWith("t_").isNotEqualTo("autorescue");

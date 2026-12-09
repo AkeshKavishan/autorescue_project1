@@ -75,6 +75,19 @@ public final class Refusals {
 		}
 	}
 
+	/**
+	 * The change must be refused by one of the record-protection triggers (DB-E: history and audit
+	 * rows). They raise a plain exception (SQLSTATE P0001) whose message starts with the given text.
+	 */
+	public static void assertRefusedByProtection(String messageStart, DatabaseAction action) {
+		String expected = "protection trigger \"" + messageStart + "...\"";
+		ServerErrorMessage error = serverRefusal(action, expected);
+		String message = error.getMessage();
+		if (!"P0001".equals(error.getSQLState()) || message == null || !message.startsWith(messageStart)) {
+			throw new AssertionError("Expected refusal by " + expected + ", but the database said: " + describe(error));
+		}
+	}
+
 	private static ServerErrorMessage serverRefusal(DatabaseAction action, String expected) {
 		try {
 			action.run();
