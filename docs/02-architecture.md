@@ -3,7 +3,13 @@
 | | |
 |---|---|
 | **Document** | `docs/02-architecture.md` |
-| **Version** | 0.1, **draft for review** |
+| **Version** | **1.0, approved** 2026-12-09 |
+
+### Change log
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 2026-12-09 | Approved with conditions on rate limiting (§5.8), session revocation and admin security (§5.9), and provider-independent, cost-conscious hosting (§7, ADR-14) |
+| 0.1 | 2026-12-09 | First draft |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
 
@@ -201,7 +207,7 @@ flowchart LR
 | Stolen password database | BCrypt/Argon2 hashes, never logged | `auth`, NFR-SEC-02 |
 | Stolen refresh token | Single-use rotation. **Reuse detection** revokes all of the user's refresh tokens and increases `users.token_version` | `auth`, SD-01 |
 | Access token still valid after suspension, password change or theft | Each access token carries `tv` (token version). The JWT filter compares it with the user's current `token_version` (cached for at most **30 s**) and rejects older tokens | `common.security`, FR-AUTH-07 |
-| Brute force, scraping public search | Rate limits per IP/device and per account (Bucket4j, in memory; ADR-03) | `common.security`, NFR-SEC-05 |
+| Brute force, scraping public search | Rate limits per IP/device and per account. Strict on login, registration, refresh and password reset (§5.8) | `common.security`, NFR-SEC-05 |
 | Seeing other users' data | Every service method checks **ownership** (for example `vehicle.ownerId == caller`). Not-yours returns `404` | All modules, NFR-SEC-04 |
 | Admin page forgery | CSRF tokens on all admin forms | Chain 2 |
 | Document leakage | Files outside the web root, random names, streamed only to ADMIN after checks | `storage`, NFR-SEC-07 |
@@ -293,6 +299,45 @@ Profiles: `dev` (local Docker database), `test` (Testcontainers), `prod`.
 - Spring Boot Actuator: only `/actuator/health` is public. Other endpoints are off or internal.
 - From M11: an external uptime monitor (NFR-REL-01), plus an alert if the outbox has `FAILED` messages or the scheduler stops running.
 
+### 5.8 Rate limiting (approved conditions, 2026-12-09)
+
+**How it works, simply:** each client (identified by IP address, plus the account or email where relevant) gets a "bucket" of allowed requests that refills over time (the *token-bucket* method). When the bucket is empty, the API answers `429 RATE_LIMITED` with a `Retry-After` header.
+
+| Endpoint group | Key | Limit (initial values, configurable) | Why |
+|---|---|---|---|
+| `POST /auth/login` | IP **and** email (separately) | 5 per minute per email, 20 per minute per IP | Stops password guessing on one account and across accounts |
+| `POST /auth/register` | IP | 5 per hour | Stops mass fake accounts |
+| `POST /auth/refresh` | Refresh-token family | 30 per hour | Normal use is ~4 per hour |
+| `POST /auth/password-reset/request` | IP **and** email | 3 per hour per email, 10 per hour per IP | Stops email flooding and probing |
+| `POST /auth/password-reset/confirm` | IP | 10 per hour | Stops token guessing |
+| Admin login (`/admin/login`) | IP **and** email | 5 per 15 min per email, plus 15-minute lockout after 10 failures | Admin accounts are the most valuable target |
+| `POST /assistance-requests` | Account | 10 per hour | Stops prank floods (SRS 3.1 risks) |
+| `GET /providers/nearby` and other public reads | IP | 60 per minute | Stops scraping of public discovery (SRS Q2) |
+| Everything else (logged in) | Account | 300 per minute | Generous safety net |
+
+**Memory safety:** buckets are kept in a size-bounded in-memory cache (Caffeine) that **evicts entries not used for 1 hour**, with a hard cap of 100,000 entries. Memory therefore can't grow without limit, and no extra cleanup job is needed.
+
+**Ready for more servers:** the code depends only on a small `RateLimiter` interface (`tryConsume(key, policy)`). The MVP implementation is in memory. If a second server is added, a database-backed or Redis-backed implementation is plugged in (Bucket4j supports both), with **no changes to controllers or policies**. This is recorded in the backlog.
+
+### 5.9 Session revocation and admin security (approved conditions, 2026-12-09)
+
+| Event | Refresh tokens (mobile) | Access tokens (mobile) | Admin web sessions |
+|---|---|---|---|
+| **Refresh-token reuse detected** | All of the user's tokens revoked **immediately** (database update) | Stop working within **≤ 30 s** (`token_version` +1) | Invalidated **immediately** |
+| **Password changed or reset** | All revoked immediately | Stop within ≤ 30 s | Invalidated immediately |
+| **Account suspended** (admin action) | All revoked immediately | Stop within ≤ 30 s | Invalidated immediately |
+| **Logout** | That device's token revoked immediately | Expires naturally (≤ 15 min), and the app deletes it | That session ends |
+| **Account deleted** | All revoked immediately | Stop within ≤ 30 s | Invalidated immediately |
+
+**Why "immediately" for refresh tokens and "≤ 30 s" for access tokens:** refresh tokens are checked in the database every time they're used, so revoking them is instant. Access tokens are checked without a database lookup, for speed. Only a 30-second cache of `token_version` sits in between, which is the agreed maximum delay.
+
+**Admin authentication is separate and stricter:**
+- Admins log in **only** through the admin website (chain 2). Admin accounts **cannot** get mobile JWTs: `/api/v1/auth/login` refuses role ADMIN.
+- Admin sessions are server-side, with idle timeout **30 minutes** and absolute timeout **8 hours**. The session id changes at login (prevents session fixation). Cookies are `Secure`, `HttpOnly`, `SameSite=Strict`.
+- On **every** admin request, the session's `token_version` is compared with the database **without caching** (admins are few, so the cost is tiny). A suspended or password-changed admin is therefore logged out at once.
+- Strict login rate limits and lockout (§5.8). Two-factor authentication for admins is recorded in the backlog as the first security upgrade after the MVP.
+- Admin accounts are created only by a command-line seed in deployment, never by self-registration (FR-AUTH-06).
+
 ---
 
 ## 6. Architectural decision records (ADRs)
@@ -303,7 +348,7 @@ Each decision gives the **choice**, **why**, and **what was rejected**. These ar
 |---|---|---|---|
 | **01** | **Modular monolith:** one Spring Boot app containing the API, admin pages and jobs | One thing to build, test, deploy and debug. Transactions across modules are simple. Fits one developer (driver 4) | Microservices: many deployments, network calls and distributed transactions, far too heavy now |
 | **02** | **Package by feature** (`assistance`, `provider`…) with `api / application / domain / infra` inside | A feature's code sits together, and boundaries are visible and testable | Package by layer (all controllers together): modules blur. Full hexagonal/ports everywhere: lots of boilerplate for little gain |
-| **03** | **PostgreSQL + PostGIS is the only data store.** No Redis or message broker. Rate limits in memory (Bucket4j) | One system to back up and operate. PostGIS does the geo search. SKIP LOCKED gives queue-like jobs | Redis for rate limits and caches: another server. Moved to Redis only if we run several instances |
+| **03** | **PostgreSQL + PostGIS is the only data store.** No Redis or message broker. Rate limits in a bounded, self-cleaning in-memory cache behind a `RateLimiter` interface (§5.8) | One system to back up and operate. PostGIS does the geo search. SKIP LOCKED gives queue-like jobs | Redis for rate limits and caches: another server. The interface allows switching to a database or Redis limiter when a second server is added |
 | **04** | **Two security filter chains:** stateless JWT for `/api/v1/**`, session + CSRF for `/admin/**` | Mobile apps suit tokens. Browsers suit cookies with CSRF protection. Each is the safest fit for its client | One scheme for both: either weak CSRF protection for the admin, or awkward sessions on mobile |
 | **05** | **Short JWT access token (15 min, HMAC-SHA256) + opaque rotating refresh token (stored hashed) + reuse detection + `token_version` check** | Fast API checks without a database lookup each time, while revocation still takes effect within ~30 s (FR-AUTH-07, approved condition 1) | Long-lived JWTs (can't be revoked). Server sessions for mobile (state on the server, harder offline retry). RSA keys (only needed when several services verify tokens) |
 | **06** | **Atomic state transitions** via conditional UPDATE + optimistic locking + partial unique indexes. Transitions defined once in the domain | Correct under any race. The database enforces the rules even if code has a bug (approved condition 3) | A state-machine library (more to learn, same result). Application-level locks (break with two instances) |
@@ -314,7 +359,7 @@ Each decision gives the **choice**, **why**, and **what was rejected**. These ar
 | **11** | **Configuration in `application.yml` + profiles; secrets only from environment variables** | No secrets in Git (NFR-SEC-08). The same build runs everywhere | Secrets in property files: they end up committed |
 | **12** | **REST + JSON, `/api/v1`, RFC 9457 errors with stable codes, OpenAPI generated from code** | Simple for Flutter. The documentation stays in sync with the code. Versioned for future changes | GraphQL: extra complexity for a small API |
 | **13** | **Flutter: Riverpod (state), go_router (navigation), dio (HTTP), flutter_secure_storage (tokens), feature-first folders, localisation from day one** | Popular, well-documented, testable choices (NFR-PORT-01) | BLoC (more boilerplate). Plain setState (doesn't scale to many screens) |
-| **14** | **Deployment: one VPS with Docker Compose (Caddy + app + PostgreSQL/PostGIS), daily off-site `pg_dump` backups, Flyway runs at startup** | Cheapest reliable option. Automatic HTTPS. Same Docker setup as development. Provider chosen in M11 | Kubernetes (overkill). Managed database (more expensive; must support PostGIS) |
+| **14** | **Deployment: one Linux server with Docker Compose (Caddy + app + PostgreSQL/PostGIS), daily off-site `pg_dump` backups, Flyway runs at startup. Provider-independent:** only standard Docker images, S3-compatible storage API, email behind an interface. **No hosting provider is chosen yet** | Cheapest reliable option. Automatic HTTPS. Same setup as development. Can move between providers with a backup and restore | Kubernetes (overkill). Provider-specific managed services (lock-in, higher cost). Managed database (more expensive; must support PostGIS) |
 | **15** | **Structured logs + request id + Actuator health; no personal data in logs** | Enough to debug production safely (NFR-PRIV-02) | Full observability stack (Prometheus, Grafana): later, if needed |
 | **16** | **Testing: JUnit 5, Testcontainers with the real `postgis/postgis:17-3.5` image, ArchUnit module rules, Flutter widget tests, CI on GitHub Actions** | Tests run against the same database as production, so geo queries and locks are really tested | H2 in-memory database: no PostGIS, different locking, false confidence |
 
@@ -348,6 +393,11 @@ flowchart TB
 - Only port **443** (and 80, redirecting to HTTPS) is open. The database is reachable only inside Docker.
 - A restore from backup is tested before launch (NFR-REL-02).
 - Local development uses the same image (`infra/docker-compose.dev.yml`, M0).
+
+**Provider independence and cost (approved conditions, 2026-12-09):**
+- The production setup uses **only portable building blocks**: a Linux server that can run Docker, a domain name, S3-compatible object storage (for backups, and later documents), and an email-sending service. Any mainstream VPS provider can host it, and moving is a backup plus restore.
+- **No hosting provider is committed to now.** In **M11**, a comparison of suitable providers will estimate the **complete monthly cost**: server, off-site backup storage, file storage, domain name and email sending. It will be presented for your decision, with expected traffic for the Colombo launch.
+- Cost-conscious defaults: a single small server (about 2 vCPU / 4 GB RAM is expected to be enough at launch, to be confirmed by load tests in M11), free automatic HTTPS (Caddy), and free tiers for FCM and email where possible.
 
 ---
 
@@ -384,6 +434,10 @@ To be designed in detail in **M1 step 6 (database)**:
 | SD-09 outbox + approved condition 2 | §5.3, ADR-07, §8 | ✅ |
 | Atomic transitions, approved condition 3 | §5.2, ADR-06 | ✅ |
 | Seven error codes, approved condition 4 | §5.5 (to be specified in step 7) | ✅ |
+| Strict auth and reset rate limits, bounded memory, swappable limiter | §5.8 | ✅ |
+| Refresh revocation immediate, access ≤ 30 s, password change and suspension end all sessions | §5.9 | ✅ |
+| Admin authentication independently secured | §5.9 | ✅ |
+| Provider-independent hosting, M11 cost comparison | §7, ADR-14 | ✅ |
 | NFR-PERF-03 timeout within 15 s | `OfferTimeoutJob` every 10 s | ✅ |
 | NFR-SEC-07 private documents | ADR-10, §5.1 | ✅ |
 
@@ -391,10 +445,8 @@ To be designed in detail in **M1 step 6 (database)**:
 
 ---
 
-## 10. Review points
+## 10. Review outcome
 
-1. **ADR-03:** rate limits are kept **in memory**. That's correct for one server. If we ever run two, they move to the database or Redis. Acceptable?
-2. **ADR-05:** revocation takes effect within **≤ 30 seconds**. That's the token-version cache; shorter means more database reads. Acceptable?
-3. **ADR-14:** hosting on **one VPS** (provider chosen in M11). Do you have a budget limit I should design around?
+All three review points were **approved on 2026-12-09** with conditions, now in §5.8 (rate limiting), §5.9 (revocation and admin security) and §7 / ADR-14 (provider-independent, cost-conscious hosting, M11 cost comparison).
 
 **Next (M1 step 6):** the database design. The final ER diagram, every table with columns, types and constraints, indexes, the Section 8 changes, and sample Colombo data.

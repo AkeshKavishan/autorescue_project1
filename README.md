@@ -283,7 +283,7 @@ Run these from `D:\dev\autorescue\infra`.
 | Milestone | Status |
 |---|---|
 | M0 Environment & repository | ✅ Done 2026-12-08 (GitHub push pending) |
-| M1 Design docs (SRS, schema, OpenAPI, state machines, wireframes) | 🔄 In progress |
+| M1 Design docs (SRS, schema, OpenAPI, state machines, wireframes) | 🔄 In progress: steps 1–5 approved, step 6 in review (see plan §10b) |
 | M2 Backend foundation (Spring Boot, Flyway, CI) | ⏳ |
 | M3 Auth & users | ⏳ |
 | M4 Catalog & vehicles | ⏳ |

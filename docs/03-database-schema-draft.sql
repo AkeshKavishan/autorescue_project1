@@ -1,0 +1,431 @@
+-- =====================================================================
+-- AutoRescue database schema, DESIGN DRAFT (M1 step 6)
+-- Purpose: validate the design in docs/03-database.md.
+-- In M2-M10 this is split into Flyway migrations (V1, V2, ...).
+-- Target: PostgreSQL 17 + PostGIS 3.5 (also valid on PostgreSQL 15/16).
+-- =====================================================================
+
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS citext;
+
+-- ---------------------------------------------------------------------
+-- 1. Identity & accounts (module: user, auth)
+-- ---------------------------------------------------------------------
+CREATE TABLE users (
+    id                 uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    role               varchar(16)  NOT NULL CHECK (role IN ('CUSTOMER','PROVIDER','ADMIN')),
+    status             varchar(16)  NOT NULL DEFAULT 'ACTIVE'
+                                    CHECK (status IN ('ACTIVE','SUSPENDED','DELETED')),
+    full_name          varchar(120) NOT NULL,
+    email              citext       NOT NULL,
+    phone              varchar(20)  NOT NULL,
+    password_hash      varchar(100) NOT NULL,
+    token_version      integer      NOT NULL DEFAULT 0 CHECK (token_version >= 0),
+    country_code       char(2)      NOT NULL DEFAULT 'LK',
+    locale             varchar(10)  NOT NULL DEFAULT 'en',
+    age_confirmed      boolean      NOT NULL CHECK (age_confirmed),
+    terms_version      varchar(20)  NOT NULL,
+    terms_accepted_at  timestamptz  NOT NULL,
+    suspended_reason   varchar(500),
+    last_login_at      timestamptz,
+    created_at         timestamptz  NOT NULL DEFAULT now(),
+    updated_at         timestamptz  NOT NULL DEFAULT now(),
+    deleted_at         timestamptz,
+    CONSTRAINT ux_users_email UNIQUE (email),
+    CONSTRAINT ck_users_deleted CHECK ((status = 'DELETED') = (deleted_at IS NOT NULL))
+);
+
+CREATE TABLE refresh_tokens (
+    id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id        uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    family_id      uuid        NOT NULL,
+    token_hash     char(64)    NOT NULL,
+    issued_at      timestamptz NOT NULL DEFAULT now(),
+    expires_at     timestamptz NOT NULL,
+    used_at        timestamptz,
+    revoked_at     timestamptz,
+    revoke_reason  varchar(30) CHECK (revoke_reason IN
+                     ('LOGOUT','ROTATED','REUSE_DETECTED','PASSWORD_CHANGED','SUSPENDED','DELETED','EXPIRED')),
+    CONSTRAINT ux_refresh_tokens_hash UNIQUE (token_hash),
+    CONSTRAINT ck_refresh_tokens_expiry CHECK (expires_at > issued_at)
+);
+CREATE INDEX ix_refresh_tokens_user_active ON refresh_tokens (user_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE password_reset_tokens (
+    id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash  char(64)    NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    expires_at  timestamptz NOT NULL,
+    used_at     timestamptz,
+    CONSTRAINT ux_password_reset_tokens_hash UNIQUE (token_hash),
+    CONSTRAINT ck_password_reset_expiry CHECK (expires_at > created_at)
+);
+CREATE INDEX ix_password_reset_tokens_user ON password_reset_tokens (user_id);
+
+-- ---------------------------------------------------------------------
+-- 2. Catalogue (module: catalog)
+-- ---------------------------------------------------------------------
+CREATE TABLE vehicle_categories (
+    id          smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code        varchar(30)  NOT NULL UNIQUE,
+    name        varchar(60)  NOT NULL,
+    active      boolean      NOT NULL DEFAULT true,
+    sort_order  smallint     NOT NULL DEFAULT 0
+);
+
+CREATE TABLE fuel_types (
+    id          smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code        varchar(30)  NOT NULL UNIQUE,
+    name        varchar(60)  NOT NULL,
+    active      boolean      NOT NULL DEFAULT true,
+    sort_order  smallint     NOT NULL DEFAULT 0
+);
+
+CREATE TABLE vehicle_brands (
+    id      integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name    varchar(60) NOT NULL,
+    active  boolean     NOT NULL DEFAULT true,
+    CONSTRAINT ux_vehicle_brands_name UNIQUE (name)
+);
+
+CREATE TABLE vehicle_models (
+    id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    brand_id     integer     NOT NULL REFERENCES vehicle_brands(id) ON DELETE RESTRICT,
+    category_id  smallint    REFERENCES vehicle_categories(id) ON DELETE RESTRICT,
+    name         varchar(80) NOT NULL,
+    active       boolean     NOT NULL DEFAULT true,
+    CONSTRAINT ux_vehicle_models_brand_name UNIQUE (brand_id, name)
+);
+
+CREATE TABLE services (
+    id           smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code         varchar(40)  NOT NULL UNIQUE,
+    name         varchar(80)  NOT NULL,
+    is_roadside  boolean      NOT NULL DEFAULT false,
+    active       boolean      NOT NULL DEFAULT true,
+    sort_order   smallint     NOT NULL DEFAULT 0
+);
+
+CREATE TABLE problem_types (
+    id            smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code          varchar(40) NOT NULL UNIQUE,
+    name          varchar(80) NOT NULL,
+    is_emergency  boolean     NOT NULL DEFAULT true,
+    active        boolean     NOT NULL DEFAULT true,
+    sort_order    smallint    NOT NULL DEFAULT 0
+);
+
+CREATE TABLE problem_type_services (
+    problem_type_id  smallint NOT NULL REFERENCES problem_types(id) ON DELETE CASCADE,
+    service_id       smallint NOT NULL REFERENCES services(id)      ON DELETE RESTRICT,
+    PRIMARY KEY (problem_type_id, service_id)
+);
+
+-- ---------------------------------------------------------------------
+-- 3. Vehicles (module: vehicle)
+-- ---------------------------------------------------------------------
+CREATE TABLE vehicles (
+    id                   uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_user_id        uuid         NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    category_id          smallint     NOT NULL REFERENCES vehicle_categories(id) ON DELETE RESTRICT,
+    fuel_type_id         smallint     NOT NULL REFERENCES fuel_types(id)         ON DELETE RESTRICT,
+    brand_id             integer      NOT NULL REFERENCES vehicle_brands(id)     ON DELETE RESTRICT,
+    model_id             integer      REFERENCES vehicle_models(id)              ON DELETE RESTRICT,
+    model_other          varchar(80),
+    manufacture_year     smallint     NOT NULL CHECK (manufacture_year BETWEEN 1950 AND 2100),
+    registration_number  varchar(20),
+    transmission         varchar(12)  CHECK (transmission IN ('MANUAL','AUTOMATIC','OTHER')),
+    nickname             varchar(40),
+    notes                varchar(500),
+    created_at           timestamptz  NOT NULL DEFAULT now(),
+    updated_at           timestamptz  NOT NULL DEFAULT now(),
+    deleted_at           timestamptz,
+    CONSTRAINT ck_vehicles_model CHECK (model_id IS NOT NULL OR model_other IS NOT NULL)
+);
+CREATE INDEX ix_vehicles_owner_active ON vehicles (owner_user_id) WHERE deleted_at IS NULL;
+
+-- ---------------------------------------------------------------------
+-- 4. Providers (module: provider)
+-- ---------------------------------------------------------------------
+CREATE TABLE providers (
+    id                   uuid          PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_user_id        uuid          NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    business_name        varchar(150)  NOT NULL,
+    provider_type        varchar(20)   NOT NULL CHECK (provider_type IN
+                           ('GARAGE','MOBILE_MECHANIC','TOWING','BATTERY','TYRE','OTHER')),
+    description          varchar(1000),
+    phone                varchar(20)   NOT NULL,
+    address_line         varchar(200)  NOT NULL,
+    city                 varchar(80)   NOT NULL,
+    district             varchar(80)   NOT NULL,
+    country_code         char(2)       NOT NULL DEFAULT 'LK',
+    location             geography(Point, 4326) NOT NULL,
+    service_radius_km    numeric(5,1)  NOT NULL CHECK (service_radius_km > 0 AND service_radius_km <= 100),
+    offers_roadside      boolean       NOT NULL DEFAULT false,
+    accepting_requests   boolean       NOT NULL DEFAULT false,
+    verification_status  varchar(12)   NOT NULL DEFAULT 'DRAFT' CHECK (verification_status IN
+                           ('DRAFT','PENDING','APPROVED','REJECTED','SUSPENDED')),
+    rejection_reason     varchar(500),
+    submitted_at         timestamptz,
+    verified_at          timestamptz,
+    verified_by          uuid          REFERENCES users(id) ON DELETE RESTRICT,
+    time_zone            varchar(40)   NOT NULL DEFAULT 'Asia/Colombo',
+    rating_avg           numeric(3,2)  NOT NULL DEFAULT 0 CHECK (rating_avg BETWEEN 0 AND 5),
+    rating_count         integer       NOT NULL DEFAULT 0 CHECK (rating_count >= 0),
+    offers_accepted      integer       NOT NULL DEFAULT 0 CHECK (offers_accepted >= 0),
+    offers_rejected      integer       NOT NULL DEFAULT 0 CHECK (offers_rejected >= 0),
+    offers_timed_out     integer       NOT NULL DEFAULT 0 CHECK (offers_timed_out >= 0),
+    created_at           timestamptz   NOT NULL DEFAULT now(),
+    updated_at           timestamptz   NOT NULL DEFAULT now(),
+    CONSTRAINT ux_providers_owner UNIQUE (owner_user_id),
+    CONSTRAINT ck_providers_rejected_reason CHECK (verification_status <> 'REJECTED' OR rejection_reason IS NOT NULL)
+);
+-- Spatial index only on searchable providers (smaller and faster)
+CREATE INDEX ix_providers_location_approved ON providers USING gist (location)
+    WHERE verification_status = 'APPROVED';
+CREATE INDEX ix_providers_verification_queue ON providers (submitted_at)
+    WHERE verification_status = 'PENDING';
+
+CREATE TABLE provider_services (
+    provider_id  uuid     NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    service_id   smallint NOT NULL REFERENCES services(id)  ON DELETE RESTRICT,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider_id, service_id)
+);
+CREATE INDEX ix_provider_services_service ON provider_services (service_id, provider_id);
+
+CREATE TABLE provider_vehicle_compatibility (
+    id            bigint   GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    provider_id   uuid     NOT NULL REFERENCES providers(id)          ON DELETE CASCADE,
+    category_id   smallint NOT NULL REFERENCES vehicle_categories(id) ON DELETE RESTRICT,
+    fuel_type_id  smallint REFERENCES fuel_types(id)                  ON DELETE RESTRICT, -- NULL = all fuel types
+    CONSTRAINT ux_provider_compat UNIQUE NULLS NOT DISTINCT (provider_id, category_id, fuel_type_id)
+);
+CREATE INDEX ix_provider_compat_lookup ON provider_vehicle_compatibility (category_id, fuel_type_id, provider_id);
+
+CREATE TABLE provider_operating_hours (
+    id           bigint   GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    provider_id  uuid     NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    day_of_week  smallint NOT NULL CHECK (day_of_week BETWEEN 1 AND 7), -- 1 = Monday (ISO)
+    open_24h     boolean  NOT NULL DEFAULT false,
+    opens_at     time,
+    closes_at    time,  -- closes_at < opens_at means "closes after midnight"
+    CONSTRAINT ux_provider_hours_day UNIQUE (provider_id, day_of_week),
+    CONSTRAINT ck_provider_hours CHECK (
+        (open_24h AND opens_at IS NULL AND closes_at IS NULL)
+     OR (NOT open_24h AND opens_at IS NOT NULL AND closes_at IS NOT NULL AND opens_at <> closes_at))
+);
+
+CREATE TABLE provider_verification_documents (
+    id                 uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider_id        uuid         NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    doc_type           varchar(20)  NOT NULL CHECK (doc_type IN ('BUSINESS_REGISTRATION','NIC','OTHER')),
+    storage_key        varchar(200) NOT NULL UNIQUE,
+    original_filename  varchar(200) NOT NULL,
+    content_type       varchar(40)  NOT NULL CHECK (content_type IN ('application/pdf','image/jpeg','image/png')),
+    size_bytes         integer      NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+    status             varchar(10)  NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','ACCEPTED','REJECTED')),
+    reviewed_by        uuid         REFERENCES users(id) ON DELETE RESTRICT,
+    reviewed_at        timestamptz,
+    rejection_reason   varchar(500),
+    uploaded_at        timestamptz  NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_provider_documents_provider ON provider_verification_documents (provider_id);
+
+-- ---------------------------------------------------------------------
+-- 5. Assistance (module: assistance)
+-- ---------------------------------------------------------------------
+CREATE TABLE assistance_requests (
+    id                       uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_user_id         uuid         NOT NULL REFERENCES users(id)         ON DELETE RESTRICT,
+    vehicle_id               uuid         NOT NULL REFERENCES vehicles(id)      ON DELETE RESTRICT,
+    vehicle_snapshot         jsonb        NOT NULL,
+    problem_type_id          smallint     NOT NULL REFERENCES problem_types(id) ON DELETE RESTRICT,
+    service_id               smallint     NOT NULL REFERENCES services(id)      ON DELETE RESTRICT,
+    description              varchar(500),
+    location                 geography(Point, 4326) NOT NULL,
+    location_accuracy_m      integer      CHECK (location_accuracy_m >= 0),
+    location_note            varchar(200),
+    selected_provider_id     uuid         NOT NULL REFERENCES providers(id)     ON DELETE RESTRICT,
+    assigned_provider_id     uuid         REFERENCES providers(id)              ON DELETE RESTRICT,
+    auto_fallback            boolean      NOT NULL DEFAULT true,
+    status                   varchar(12)  NOT NULL DEFAULT 'PENDING' CHECK (status IN
+                               ('PENDING','ACCEPTED','ON_THE_WAY','ARRIVED','IN_PROGRESS',
+                                'COMPLETED','REJECTED','EXPIRED','CANCELLED')),
+    close_reason             varchar(30)  CHECK (close_reason IN
+                               ('NO_ELIGIBLE_PROVIDER','MAX_ATTEMPTS','REQUEST_EXPIRED',
+                                'CANCELLED_BY_CUSTOMER','CANCELLED_BY_PROVIDER','COMPLETED')),
+    cancel_reason            varchar(300),
+    -- configuration snapshot taken at creation (BR-03): later config changes
+    -- never alter requests already in progress
+    attempt_timeout_seconds  integer      NOT NULL CHECK (attempt_timeout_seconds BETWEEN 30 AND 900),
+    max_attempts             smallint     NOT NULL CHECK (max_attempts BETWEEN 1 AND 20),
+    attempt_count            smallint     NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+    expires_at               timestamptz  NOT NULL,
+    idempotency_key          uuid         NOT NULL,
+    accepted_at              timestamptz,
+    closed_at                timestamptz,
+    version                  integer      NOT NULL DEFAULT 0,
+    created_at               timestamptz  NOT NULL DEFAULT now(),
+    updated_at               timestamptz  NOT NULL DEFAULT now(),
+    CONSTRAINT ux_requests_idempotency UNIQUE (customer_user_id, idempotency_key),
+    CONSTRAINT ck_requests_expiry CHECK (expires_at > created_at),
+    CONSTRAINT ck_requests_attempts CHECK (attempt_count <= max_attempts),
+    -- an accepted-or-later request always has exactly one assigned provider; a pending one never has
+    CONSTRAINT ck_requests_assignment CHECK (
+        (status = 'PENDING' AND assigned_provider_id IS NULL)
+     OR (status IN ('ACCEPTED','ON_THE_WAY','ARRIVED','IN_PROGRESS','COMPLETED') AND assigned_provider_id IS NOT NULL)
+     OR (status IN ('REJECTED','EXPIRED','CANCELLED'))),
+    -- closed_at is set exactly when the request reaches a final state
+    CONSTRAINT ck_requests_closed CHECK (
+        (status IN ('COMPLETED','REJECTED','EXPIRED','CANCELLED')) = (closed_at IS NOT NULL)),
+    CONSTRAINT ck_requests_cancel_reason CHECK (
+        close_reason IS DISTINCT FROM 'CANCELLED_BY_PROVIDER' OR cancel_reason IS NOT NULL)
+);
+-- BR-09: at most ONE active request per customer, enforced by the database
+CREATE UNIQUE INDEX ux_requests_one_active_per_customer ON assistance_requests (customer_user_id)
+    WHERE status IN ('PENDING','ACCEPTED','ON_THE_WAY','ARRIVED','IN_PROGRESS');
+CREATE INDEX ix_requests_expiry_sweep  ON assistance_requests (expires_at) WHERE status = 'PENDING';
+CREATE INDEX ix_requests_customer      ON assistance_requests (customer_user_id, created_at DESC);
+CREATE INDEX ix_requests_provider_jobs ON assistance_requests (assigned_provider_id, status);
+
+CREATE TABLE assistance_request_attempts (
+    id             uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    request_id     uuid         NOT NULL REFERENCES assistance_requests(id) ON DELETE RESTRICT,
+    provider_id    uuid         NOT NULL REFERENCES providers(id)           ON DELETE RESTRICT,
+    attempt_no     smallint     NOT NULL CHECK (attempt_no >= 1),
+    status         varchar(10)  NOT NULL DEFAULT 'OFFERED' CHECK (status IN
+                     ('OFFERED','ACCEPTED','REJECTED','TIMED_OUT','WITHDRAWN')),
+    selection      varchar(20)  NOT NULL CHECK (selection IN ('CUSTOMER_SELECTED','AUTO_NEXT')),
+    distance_km    numeric(6,2) NOT NULL CHECK (distance_km >= 0),
+    rank_score     numeric(5,4),
+    offered_at     timestamptz  NOT NULL DEFAULT now(),
+    expires_at     timestamptz  NOT NULL,
+    responded_at   timestamptz,
+    reject_reason  varchar(300),
+    withdraw_reason varchar(30) CHECK (withdraw_reason IN
+                     ('REQUEST_CANCELLED','REQUEST_EXPIRED','PROVIDER_SUSPENDED')),
+    CONSTRAINT ck_attempts_deadline CHECK (expires_at > offered_at),
+    CONSTRAINT ck_attempts_open     CHECK ((status = 'OFFERED') = (responded_at IS NULL)),
+    CONSTRAINT ck_attempts_withdraw CHECK ((status = 'WITHDRAWN') = (withdraw_reason IS NOT NULL)),
+    CONSTRAINT ux_attempts_number   UNIQUE (request_id, attempt_no),
+    CONSTRAINT ux_attempts_provider UNIQUE (request_id, provider_id)   -- BR-07: never offer the same provider twice
+);
+-- BR-07: at most ONE open offer per request at any time
+CREATE UNIQUE INDEX ux_attempts_one_open_offer ON assistance_request_attempts (request_id) WHERE status = 'OFFERED';
+-- no conflicting assignment: at most ONE accepted attempt per request
+CREATE UNIQUE INDEX ux_attempts_one_accepted   ON assistance_request_attempts (request_id) WHERE status = 'ACCEPTED';
+CREATE INDEX ix_attempts_timeout_sweep ON assistance_request_attempts (expires_at) WHERE status = 'OFFERED';
+CREATE INDEX ix_attempts_provider_open ON assistance_request_attempts (provider_id) WHERE status = 'OFFERED';
+CREATE INDEX ix_attempts_provider_hist ON assistance_request_attempts (provider_id, offered_at DESC);
+
+CREATE TABLE request_status_history (
+    id             bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_id     uuid         NOT NULL REFERENCES assistance_requests(id) ON DELETE RESTRICT,
+    from_status    varchar(12),
+    to_status      varchar(12)  NOT NULL,
+    actor_type     varchar(10)  NOT NULL CHECK (actor_type IN ('CUSTOMER','PROVIDER','SYSTEM','ADMIN')),
+    actor_user_id  uuid         REFERENCES users(id) ON DELETE RESTRICT,
+    reason         varchar(300),
+    created_at     timestamptz  NOT NULL DEFAULT now(),
+    CONSTRAINT ck_history_actor CHECK ((actor_type = 'SYSTEM') = (actor_user_id IS NULL))
+);
+CREATE INDEX ix_history_request ON request_status_history (request_id, created_at);
+
+-- ---------------------------------------------------------------------
+-- 6. Reviews (module: review)
+-- ---------------------------------------------------------------------
+CREATE TABLE reviews (
+    id                uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    request_id        uuid         NOT NULL REFERENCES assistance_requests(id) ON DELETE RESTRICT,
+    provider_id       uuid         NOT NULL REFERENCES providers(id)           ON DELETE RESTRICT,
+    customer_user_id  uuid         NOT NULL REFERENCES users(id)               ON DELETE RESTRICT,
+    rating            smallint     NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment           varchar(1000),
+    status            varchar(8)   NOT NULL DEFAULT 'VISIBLE' CHECK (status IN ('VISIBLE','HIDDEN')),
+    hidden_by         uuid         REFERENCES users(id) ON DELETE RESTRICT,
+    hidden_reason     varchar(300),
+    created_at        timestamptz  NOT NULL DEFAULT now(),
+    updated_at        timestamptz  NOT NULL DEFAULT now(),
+    CONSTRAINT ux_reviews_request UNIQUE (request_id),   -- BR-11: one review per request
+    CONSTRAINT ck_reviews_hidden CHECK ((status = 'HIDDEN') = (hidden_by IS NOT NULL))
+);
+CREATE INDEX ix_reviews_provider_visible ON reviews (provider_id, created_at DESC) WHERE status = 'VISIBLE';
+
+-- ---------------------------------------------------------------------
+-- 7. Notifications & outbox (module: notification)
+-- ---------------------------------------------------------------------
+CREATE TABLE device_tokens (
+    id            uuid          PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       uuid          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    fcm_token     varchar(4096) NOT NULL,
+    platform      varchar(10)   NOT NULL DEFAULT 'ANDROID' CHECK (platform IN ('ANDROID','IOS')),
+    created_at    timestamptz   NOT NULL DEFAULT now(),
+    last_seen_at  timestamptz   NOT NULL DEFAULT now(),
+    CONSTRAINT ux_device_tokens_token UNIQUE (fcm_token)
+);
+CREATE INDEX ix_device_tokens_user ON device_tokens (user_id);
+
+CREATE TABLE notifications (
+    id          uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type        varchar(40)  NOT NULL,
+    title       varchar(120) NOT NULL,
+    body        varchar(300) NOT NULL,
+    data        jsonb        NOT NULL DEFAULT '{}'::jsonb,
+    read_at     timestamptz,
+    created_at  timestamptz  NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_notifications_user   ON notifications (user_id, created_at DESC);
+CREATE INDEX ix_notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
+
+CREATE TABLE outbox_messages (
+    id                 uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+    channel            varchar(8)   NOT NULL CHECK (channel IN ('PUSH','EMAIL')),
+    type               varchar(40)  NOT NULL,
+    recipient_user_id  uuid         REFERENCES users(id) ON DELETE CASCADE,
+    notification_id    uuid         REFERENCES notifications(id) ON DELETE SET NULL,
+    payload            jsonb        NOT NULL,
+    status             varchar(8)   NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','SENT','FAILED','EXPIRED')),
+    attempts           smallint     NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt_at    timestamptz  NOT NULL DEFAULT now(),
+    expires_at         timestamptz,  -- do not send after this time (e.g. password-reset link lifetime)
+    last_error         varchar(500),
+    created_at         timestamptz  NOT NULL DEFAULT now(),
+    sent_at            timestamptz,
+    CONSTRAINT ck_outbox_sent CHECK ((status = 'SENT') = (sent_at IS NOT NULL))
+);
+CREATE INDEX ix_outbox_due ON outbox_messages (next_attempt_at) WHERE status = 'PENDING';
+
+-- ---------------------------------------------------------------------
+-- 8. Administration & audit (module: admin)
+-- ---------------------------------------------------------------------
+CREATE TABLE admin_audit_log (
+    id             bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    admin_user_id  uuid         NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    action         varchar(50)  NOT NULL,
+    target_type    varchar(30)  NOT NULL,
+    target_id      varchar(64)  NOT NULL,
+    reason         varchar(500),
+    details        jsonb        NOT NULL DEFAULT '{}'::jsonb,
+    created_at     timestamptz  NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_audit_target  ON admin_audit_log (target_type, target_id, created_at DESC);
+CREATE INDEX ix_audit_created ON admin_audit_log (created_at DESC);
+
+-- History and audit rows are append-only: they can never be edited.
+CREATE FUNCTION forbid_update() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'Table % is append-only: UPDATE is not allowed', TG_TABLE_NAME;
+END $$;
+CREATE TRIGGER trg_history_no_update BEFORE UPDATE ON request_status_history
+    FOR EACH ROW EXECUTE FUNCTION forbid_update();
+CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON admin_audit_log
+    FOR EACH ROW EXECUTE FUNCTION forbid_update();
+CREATE FUNCTION forbid_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'Table % is append-only: DELETE is not allowed', TG_TABLE_NAME;
+END $$;
+CREATE TRIGGER trg_audit_no_delete BEFORE DELETE ON admin_audit_log
+    FOR EACH ROW EXECUTE FUNCTION forbid_delete();

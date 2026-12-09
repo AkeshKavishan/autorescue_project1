@@ -1,4 +1,4 @@
-# AutoRescue — Project Plan & Architecture (v0.4)
+# AutoRescue — Project Plan & Architecture (v0.5)
 
 > Status: **Decisions D1–D8 confirmed** (see the end of this file). M0 (environment setup) is in progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v0.5 | 2026-12-09 | M1 steps 1–5 approved (SRS v1.0.1, use cases, activity and sequence diagrams v1.0, architecture v1.0). Step 6 database design drafted. Sections 5 and 6 of this plan are now superseded in detail by `docs/02-architecture.md` and `docs/03-database.md` |
 | v0.4 | 2026-12-08 | SRS v1.0 decisions applied to the API: public (rate-limited) discovery endpoints, password-reset endpoints, age/terms confirmation at registration. Launch district: Colombo. New `docs/uml/` folder for use-case, activity and sequence diagrams |
 | v0.3 | 2026-12-08 | M0 verified (Java 21.0.13, Git 2.56.1, Docker Desktop 4.102 / Compose v5.8, PostgreSQL 17 + PostGIS 3.5.2, persistence tested). D9: Flutter/Android toolchain setup moved to the start of M8 |
 | v0.2 | 2026-12-08 | D1–D8 confirmed: sequential provider attempts (2-min configurable timeout, auto-fallback), request-level EXPIRED vs attempt-level TIMED_OUT, `assistance_request_attempts` table, Maven + Java 21, Thymeleaf admin, API summary added |
@@ -812,6 +813,23 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 **Original done-criteria:** `docker run --rm hello-world` works, the `db` container is `healthy`, `SELECT postgis_full_version();` returns a version, the distance check returns 95.2 km, and the first commit is on GitHub.
 
 **Next:** M1, the design docs (SRS, use cases, activity and sequence diagrams, architecture, database, OpenAPI, state machines, screen designs, task backlog).
+
+## 10b. M1 progress — Software design & documentation
+
+| Step | Deliverable | File | Status |
+|---|---|---|---|
+| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.1 approved (Q1–Q8) |
+| 2 | Use-case model | `docs/uml/use-cases.md` | ✅ v1.0 approved |
+| 3 | Activity diagrams | `docs/uml/activity-diagrams.md` | ✅ v1.0 approved |
+| 4 | Sequence diagrams (incl. outbox SD-09) | `docs/uml/sequence-diagrams.md` | ✅ v1.0 approved |
+| 5 | System architecture (16 ADRs) | `docs/02-architecture.md` | ✅ v1.0 approved 2026-12-09 |
+| 6 | Database design + validated schema draft | `docs/03-database.md`, `docs/03-database-schema-draft.sql` | 🔄 Draft v0.1, awaiting approval (DB-A…DB-G) |
+| 7 | API specification (OpenAPI), including the 7 approved error codes | `docs/05-api/openapi.yaml` | ⏳ |
+| 8 | Request and attempt state machines | `docs/04-request-state-machine.md` | ⏳ |
+| 9 | Screen designs and design tokens | `docs/06-ui/` | ⏳ |
+| 10 | Development task backlog (M2–M12) | `docs/07-dev-backlog.md` | ⏳ |
+
+> Where Sections 5–6 of this plan differ in detail from `docs/02-architecture.md` or `docs/03-database.md`, **those documents win**: they are the approved, more recent design.
 
 ---
 

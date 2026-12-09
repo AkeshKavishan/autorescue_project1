@@ -3,12 +3,16 @@
 New ideas go here instead of into the MVP. Review this list after MVP-B ships.
 
 ## Assistance
+- Limit on simultaneous active jobs per provider (if needed; database decision DB-A)
+- Split operating hours per day (e.g. lunch break; DB-B)
 - Broadcast a request to several providers at once (first-to-accept wins)
 - Live provider tracking after acceptance
 - Real ETA using a routing/traffic API
 - Polygon service areas (`service_areas` table)
 
 ## Accounts & trust
+- Two-factor authentication for admin accounts (first security upgrade after MVP; architecture §5.9)
+- Full terms-acceptance history table (`terms_acceptances`)
 - Phone number OTP verification
 - Users reporting reviews (`review_reports`)
 - Complaints workflow (MVP: support email)
@@ -19,6 +23,9 @@ New ideas go here instead of into the MVP. Review this list after MVP-B ships.
 - Online payments, price estimates
 - Provider subscriptions / commission
 - Fleet management
+
+## Infrastructure
+- Database- or Redis-backed rate limiter when a second server is added (architecture §5.8)
 
 ## Product
 - Sinhala and Tamil translations (strings already go through Flutter localization)
