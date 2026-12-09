@@ -53,10 +53,11 @@ class FlywayMigrationTest {
 	}
 
 	@Test
-	void migrationsV1AndV2WereAppliedSuccessfully() {
+	void migrationsV1ToV3WereAppliedSuccessfully() {
 		MigrationInfo[] applied = this.flyway.info().applied();
 		assertThat(applied).extracting((info) -> info.getVersion().getVersion(), MigrationInfo::getState)
-			.containsExactly(tuple("1", MigrationState.SUCCESS), tuple("2", MigrationState.SUCCESS));
+			.containsExactly(tuple("1", MigrationState.SUCCESS), tuple("2", MigrationState.SUCCESS),
+					tuple("3", MigrationState.SUCCESS));
 	}
 
 	@Test

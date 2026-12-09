@@ -1,6 +1,6 @@
-# AutoRescue — Project Plan & Architecture (v1.4)
+# AutoRescue — Project Plan & Architecture (v1.5)
 
-> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton), M2-BE-02 (ArchUnit architecture rules), M2-BE-03 (standard error format) and M2-DB-01 (Flyway migrations V1 + V2) done; next M2-DB-02. Task-level progress: `docs/07-dev-backlog.md` → Progress.
+> Status: **M0 ✅ completed (2026-12-08). M1 ✅ completed (2026-12-09)**: design documentation signed off with decisions R-1…R-5 (see `docs/09-m1-signoff.md`). **M2 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton), M2-BE-02 (ArchUnit architecture rules), M2-BE-03 (standard error format) and M2-DB-01 (Flyway migrations V1 + V2) done; M2-DB-02 (automated database tests) in progress: batch A done, which found and fixed one schema defect (V3). Task-level progress: `docs/07-dev-backlog.md` → Progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
 > Last updated: 2026-12-09
 
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v1.5 | 2026-12-10 | M2-DB-02 batch A: 32 automated database tests (M1 tests 1–14, 16, 19, UI-7, guards); 108/108 green. Found `doc_type varchar(20)` too short for `BUSINESS_REGISTRATION`: fixed by Flyway V3 (`varchar(30)`), draft and database doc v1.4 updated |
 | v1.4 | 2026-12-09 | M2-DB-01 done: Flyway V1 (complete approved structure, 26 tables) and V2 (Sri Lanka emergency numbers), tested on temporary PostGIS 17-3.5 databases; schema equals the approved draft (0 differences); 76/76 tests green. Docker Desktop must be running for `mvnw verify` |
 | v1.3 | 2026-12-09 | M2-BE-03 done: one RFC 9457 error format with the 31 approved codes (`common.error`), checked against `openapi.yaml` by the build; validation starter added; 67/67 tests green. Spring Framework resolved by Boot 4.2.0: 7.1.0 |
 | v1.2 | 2026-12-09 | M2-BE-02 done: ArchUnit 1.5.1 enforces architecture §4.1–4.2 (module arrows, application-only access, no cycles, layer direction, no web code in domain), proven by 6 planted violations; 15/15 tests green, plus 2 guard checks added in review |
@@ -852,7 +853,7 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 | M2-BE-02 | ArchUnit 1.5.1 module and layer rules (`ArchitectureRules`), self-tests with planted violations | ✅ 2026-12-09 |
 | M2-BE-03 | RFC 9457 error format (`ProblemDetail` + `code`), 31 codes, validation errors, no-leak 500 | ✅ 2026-12-09 |
 | M2-DB-01 | Flyway V1 (structure) + V2 (LK emergency numbers), tested against the approved draft with Testcontainers | ✅ 2026-12-09 |
-| M2-DB-02 | Port the 47 + UI-7 database tests to JUnit + Testcontainers | ⏳ Next |
+| M2-DB-02 | Port the 47 + UI-7 database tests to JUnit + Testcontainers (batch A ✅ incl. V3 fix; B and C next) | 🔄 In progress |
 | M2-BE-04 … M2-DOC-01 | See `docs/07-dev-backlog.md` | ⏳ |
 
 ## M1 sign-off decisions (2026-12-09)

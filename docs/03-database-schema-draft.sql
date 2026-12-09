@@ -227,7 +227,7 @@ CREATE TABLE provider_operating_hours (
 CREATE TABLE provider_verification_documents (
     id                 uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_id        uuid         NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
-    doc_type           varchar(20)  NOT NULL CHECK (doc_type IN ('BUSINESS_REGISTRATION','NIC','OTHER')),
+    doc_type           varchar(30)  NOT NULL CHECK (doc_type IN ('BUSINESS_REGISTRATION','NIC','OTHER')), -- v1.4: was 20, too short for BUSINESS_REGISTRATION (21); fixed by Flyway V3
     storage_key        varchar(200) NOT NULL UNIQUE,
     original_filename  varchar(200) NOT NULL,
     content_type       varchar(40)  NOT NULL CHECK (content_type IN ('application/pdf','image/jpeg','image/png')),

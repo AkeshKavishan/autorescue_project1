@@ -22,7 +22,7 @@ import com.autorescue.support.PostgisTestcontainersConfiguration;
  * Backlog M2-DB-01: "schema diff vs draft = 0".
  *
  * Two brand-new temporary PostGIS 17-3.5 databases are started:
- * A is built by Flyway (V1 + V2), B by running the approved design file
+ * A is built by Flyway (all migrations: V1, V2, V3), B by running the approved design file
  * docs/03-database-schema-draft.sql itself. Their complete structures (see SchemaSnapshot)
  * must be identical. A self-check proves the comparison does detect a difference.
  *
@@ -78,7 +78,7 @@ class SchemaMatchesApprovedDraftTest {
 		assertThat(onlyLinesStartingWith(fromFlyway, "constraint|")).isNotEmpty();
 		assertThat(onlyLinesStartingWith(fromFlyway, "trigger|")).isNotEmpty();
 
-		assertThat(SchemaSnapshot.differences(approved, "approved draft", fromFlyway, "Flyway V1+V2"))
+		assertThat(SchemaSnapshot.differences(approved, "approved draft", fromFlyway, "Flyway migrations"))
 			.as("differences between the approved draft and the Flyway migrations")
 			.isEmpty();
 	}
@@ -101,7 +101,7 @@ class SchemaMatchesApprovedDraftTest {
 				.anyMatch((line) -> line.contains("ix_outbox_due"));
 		}
 		// and after the rollback the databases are identical again
-		assertThat(SchemaSnapshot.differences(approved, "approved draft", snapshot(migrated), "Flyway V1+V2"))
+		assertThat(SchemaSnapshot.differences(approved, "approved draft", snapshot(migrated), "Flyway migrations"))
 			.isEmpty();
 	}
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/07-dev-backlog.md` |
-| **Version** | 1.5 (1.1 approved at M1 sign-off; 1.2 D10 + M2-BE-01; 1.3 M2-BE-02; 1.4 M2-BE-03; 1.5 M2-DB-01) |
+| **Version** | 1.6 (1.1 approved at M1 sign-off; 1.2 D10 + M2-BE-01; 1.3 M2-BE-02; 1.4 M2-BE-03; 1.5 M2-DB-01; 1.6 M2-DB-02 batch A) |
 | **Date** | 2026-12-09 |
 | **Built from** | Plan v0.9 §7 · SRS v1.0.5 · architecture v1.4 · database v1.2 · API v1.2 · state machines v1.0 · UI v1.0 · emergency-journey test v1.0 |
 
@@ -22,7 +22,7 @@ Areas: BE backend · DB database · AU auth · CAT catalogue · VEH vehicles · 
 | M2-BE-02 | ✅ Done 2026-12-09 | ArchUnit 1.5.1 (test scope only). Owner's PC: `mvnw verify` BUILD SUCCESS, **15 tests, 0 failures, 0 errors, 0 skipped**: `ArchitectureTest` 4 (real code), `ArchitectureRulesSelfTest` 7 (clean example passes; all 6 planted violations caught). Review then added 2 guard checks against an empty import (16 tests; re-run before commit). Not in the JAR |
 | M2-BE-03 | ✅ Done 2026-12-09 | Owner's PC: `mvnw verify` BUILD SUCCESS, **67 tests, 0 failures, 0 errors, 0 skipped**: `ErrorCodeTest` 35 (the 31 codes equal `openapi.yaml` in order; one check per code for status, title and type; 409/422 rule), `ApiExceptionHandlerTest` 16 (approved problem shape, extras, Retry-After, validation incl. Spring 7.1 method validation, malformed, 404, no-leak 500), plus the 16 earlier tests. Added `spring-boot-starter-validation` (approved). First build failed on a method that does not exist in Spring 7.1.0; fixed after checking the real 7.1.0 API |
 | M2-DB-01 | ✅ Done 2026-12-09 | Owner's PC: `mvnw verify` BUILD SUCCESS, **76 tests, 0 failures, 0 errors, 0 skipped** (67 earlier + 9 new): `FlywayMigrationTest` 6 (V1 and V2 applied; 26 tables; GiST index; exactly LK 119, 1990, 110; no support contacts; temporary database only), `SchemaMatchesApprovedDraftTest` 3 (starts empty; Flyway database equals the draft, **0 differences**; planted difference detected). Temporary `postgis/postgis:17-3.5` containers only; local `autorescue-db` checked unchanged before and after. Migration plan: database v1.3 §10 |
-| M2-DB-02 | ⏳ Next | |
+| M2-DB-02 | 🔄 In progress: batch A ✅ 2026-12-10, batch B (tests 15, 17–37, nearby search) next, then batch C (38–47) | Batch A, owner's PC: `mvnw verify` BUILD SUCCESS, **108 tests, 0 failures, 0 errors, 0 skipped** (76 + 32): M1 tests DB-01…14, 16, 19, all 9 UI-7 checks, DB-12a, schema-wide guard (GUARD-01/02), 4 self-checks of the test machinery. Each test runs in its own copy of the migrated database (temporary `postgis/postgis:17-3.5`); every refusal is checked by exact constraint or trigger reason. **Defect found and fixed:** `provider_verification_documents.doc_type` was `varchar(20)`, too short for the allowed `BUSINESS_REGISTRATION` (21): Flyway **V3** widens it to `varchar(30)` (owner-approved; V1/V2 unchanged; draft and database doc v1.4 updated; schema still equals the draft, 0 differences) |
 
 ## Definition of Done (every task)
 

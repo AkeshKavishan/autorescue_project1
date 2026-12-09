@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/03-database.md` (+ `docs/03-database-schema-draft.sql`) |
-| **Version** | **1.3** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01) |
+| **Version** | **1.4** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01; 1.4: `doc_type` widened by V3, M2-DB-02) |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · architecture v1.0 |
 | **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **47 tests passed**, including real two-session races on provider capacity and on suspension versus acceptance (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.4 | 2026-12-09 | M2-DB-02 found a defect: `provider_verification_documents.doc_type` was `varchar(20)`, but its CHECK allows `BUSINESS_REGISTRATION` (21 characters), so that type could never be stored. Fixed by Flyway **V3** (`varchar(30)`), approved by the owner; draft updated. Allowed values and API unchanged. New schema-wide guard test: no CHECK may allow a value longer than its column |
 | 1.3 | 2026-12-09 | M2-DB-01 (decision A1): §10 rewritten. V1 = complete structure (26 tables), V2 = Sri Lanka emergency numbers, V3+ = later changes; tested against the draft with 0 differences. No change to the schema itself |
 | 1.2 | 2026-12-09 | UI-5/UI-7: `emergency_contacts` (seeded for Sri Lanka) and `support_contacts` (empty until the owner provides details), with validation and a never-empty rule (§5.7); 9 more checks |
 | 1.1 | 2026-12-09 | SM-1: three admin/support close reasons, replacement-request link, support-intervention flag, capacity trigger refuses non-APPROVED providers (§5.6); 10 more tests (§9) |
@@ -732,15 +733,16 @@ Decided at M2-DB-01 (decision A1, 2026-12-09). The earlier plan of seven migrati
 |---|---|---|
 | `V1__baseline_schema.sql` | The complete structure of `03-database-schema-draft.sql` v1.2, unchanged: extensions `postgis` and `citext`, all **26 tables** (including `emergency_contacts` and `support_contacts`), constraints, 26 indexes, 6 functions, 7 triggers, 1 view | ✅ M2-DB-01 |
 | `V2__seed_lk_emergency_contacts.sql` | The draft's INSERT, unchanged: Sri Lanka Police 119, Ambulance (Suwa Seriya) 1990, Fire and rescue 110. **No support contacts** (UI-5: the owner provides them before launch) | ✅ M2-DB-01 |
-| `V3__…` and later | Every later change to the database, as a new file | when needed |
+| `V3__widen_document_type_column.sql` | `provider_verification_documents.doc_type` from `varchar(20)` to `varchar(30)`: the allowed value `BUSINESS_REGISTRATION` is 21 characters (defect found by the M2-DB-02 tests). Its CHECK is re-created with the same definition, because a type change rewrites the stored form; the result equals the draft line for line. Values unchanged | ✅ M2-DB-02 |
+| `V4__…` and later | Every later change to the database, as a new file | when needed |
 
 Files: `backend/src/main/resources/db/migration/`. Flyway applies them when the backend starts and records each one in `flyway_schema_history`.
 
 **How they are tested (every `mvnw verify`; Docker Desktop must be running).** Testcontainers starts brand-new temporary `postgis/postgis:17-3.5` databases and removes them afterwards; the developer's `autorescue-db` is never used by tests.
-- `FlywayMigrationTest` starts the application on a temporary database: V1 and V2 applied successfully, exactly the 26 approved tables, the GiST index on `providers.location` (`geography(Point,4326)`), exactly the three LK numbers, no support contacts, and proof that the connection is the temporary database.
-- `SchemaMatchesApprovedDraftTest` builds one database with Flyway and another by running the draft file itself, and compares complete catalogue snapshots (`SchemaSnapshot`): tables, views, sequences, columns with exact types, NOT NULL, defaults, identity and generated columns, every PRIMARY KEY, FOREIGN KEY (with ON DELETE and deferrable), CHECK and UNIQUE constraint, every index definition, function source, trigger definition, view query, and the seeded rows. Result: **0 differences**. A self-check plants a new column and drops an index, and both must be reported.
+- `FlywayMigrationTest` starts the application on a temporary database: every migration (V1, V2, V3) applied successfully, exactly the 26 approved tables, the GiST index on `providers.location` (`geography(Point,4326)`), exactly the three LK numbers, no support contacts, and proof that the connection is the temporary database.
+- `SchemaMatchesApprovedDraftTest` builds one database with Flyway (all migrations) and another by running the draft file itself, and compares complete catalogue snapshots (`SchemaSnapshot`): tables, views, sequences, columns with exact types, NOT NULL, defaults, identity and generated columns, every PRIMARY KEY, FOREIGN KEY (with ON DELETE and deferrable), CHECK and UNIQUE constraint, every index definition, function source, trigger definition, view query, and the seeded rows. Result: **0 differences**. A self-check plants a new column and drops an index, and both must be reported.
 
-**Rules.** A migration is **never edited after being applied** to any database; corrections are new migrations. The first migration of the developer's local database happens in M2-BE-05, not before.
+**Rules.** A migration is **never edited after being applied** to any database; corrections are new migrations. The draft is kept equal to the result of all migrations: a migration that changes the structure updates the draft in the same task, so the comparison test keeps checking everything. The first migration of the developer's local database happens in M2-BE-05, not before.
 
 ---
 
