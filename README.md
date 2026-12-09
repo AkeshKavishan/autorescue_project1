@@ -2,7 +2,9 @@
 
 **Vehicle assistance and garage discovery platform.** AutoRescue helps vehicle owners in Sri Lanka find verified garages, mobile mechanics and roadside assistance providers that can actually help with **their vehicle** and **their problem**, near **where they are**.
 
-> **Status:** **M0 ✅ complete** (2026-12-08). **M1 ✅ complete** (2026-12-09): design documentation signed off, see `docs/09-m1-signoff.md`. **M2 backend foundation 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton in `backend/`), M2-BE-02 (architecture rules checked by ArchUnit) and M2-BE-03 (one standard error format for the API) done.
+> **Status:** **M0 ✅ complete** (2026-12-08). **M1 ✅ complete** (2026-12-09): design documentation signed off, see `docs/09-m1-signoff.md`. **M2 backend foundation 🔄 in progress**: M2-BE-01 (Spring Boot 4.2.0 skeleton in `backend/`), M2-BE-02 (architecture rules checked by ArchUnit), M2-BE-03 (one standard error format for the API) and M2-DB-01 (database migrations V1 + V2 with Flyway) done.
+>
+> **Running the backend tests** (`cd backend` then `.\mvnw.cmd verify`): start **Docker Desktop** first and wait for *Engine running*. The database tests create temporary PostGIS databases in Docker and delete them afterwards; they never touch your local `autorescue-db`.
 > The Flutter/Android toolchain is set up at the start of M8 (decision D9 in the plan).
 > Full plan, architecture, database design and API design: [`docs/00-project-plan.md`](docs/00-project-plan.md)
 
@@ -284,7 +286,7 @@ Run these from `D:\dev\autorescue\infra`.
 |---|---|
 | M0 Environment & repository | ✅ Done 2026-12-08 (GitHub push pending) |
 | M1 Design docs (SRS, architecture, database, OpenAPI, state machines, UI + design system + mockups, backlog) | ✅ Completed 2026-12-09 (`docs/09-m1-signoff.md`) |
-| M2 Backend foundation (Spring Boot, Flyway, CI) | 🔄 In progress: M2-BE-01 ✅, M2-BE-02 ✅, M2-BE-03 ✅ |
+| M2 Backend foundation (Spring Boot, Flyway, CI) | 🔄 In progress: M2-BE-01 ✅, M2-BE-02 ✅, M2-BE-03 ✅, M2-DB-01 ✅ |
 | M3 Auth & users | ⏳ |
 | M4 Catalog & vehicles | ⏳ |
 | M5 Providers | ⏳ |

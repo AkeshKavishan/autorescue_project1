@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/07-dev-backlog.md` |
-| **Version** | 1.4 (1.1 approved at M1 sign-off; 1.2 D10 + M2-BE-01; 1.3 M2-BE-02; 1.4 M2-BE-03) |
+| **Version** | 1.5 (1.1 approved at M1 sign-off; 1.2 D10 + M2-BE-01; 1.3 M2-BE-02; 1.4 M2-BE-03; 1.5 M2-DB-01) |
 | **Date** | 2026-12-09 |
 | **Built from** | Plan v0.9 §7 · SRS v1.0.5 · architecture v1.4 · database v1.2 · API v1.2 · state machines v1.0 · UI v1.0 · emergency-journey test v1.0 |
 
@@ -21,7 +21,8 @@ Areas: BE backend · DB database · AU auth · CAT catalogue · VEH vehicles · 
 | M2-BE-01 | ✅ Done 2026-12-09 | `mvnw verify` BUILD SUCCESS on the owner's PC: 4 tests, 0 failures (`AutoRescueApplicationTests` 1, `ModuleStructureTest` 3); `target/autorescue-backend-0.0.1-SNAPSHOT.jar` built with Spring Boot 4.2.0 |
 | M2-BE-02 | ✅ Done 2026-12-09 | ArchUnit 1.5.1 (test scope only). Owner's PC: `mvnw verify` BUILD SUCCESS, **15 tests, 0 failures, 0 errors, 0 skipped**: `ArchitectureTest` 4 (real code), `ArchitectureRulesSelfTest` 7 (clean example passes; all 6 planted violations caught). Review then added 2 guard checks against an empty import (16 tests; re-run before commit). Not in the JAR |
 | M2-BE-03 | ✅ Done 2026-12-09 | Owner's PC: `mvnw verify` BUILD SUCCESS, **67 tests, 0 failures, 0 errors, 0 skipped**: `ErrorCodeTest` 35 (the 31 codes equal `openapi.yaml` in order; one check per code for status, title and type; 409/422 rule), `ApiExceptionHandlerTest` 16 (approved problem shape, extras, Retry-After, validation incl. Spring 7.1 method validation, malformed, 404, no-leak 500), plus the 16 earlier tests. Added `spring-boot-starter-validation` (approved). First build failed on a method that does not exist in Spring 7.1.0; fixed after checking the real 7.1.0 API |
-| M2-DB-01 | ⏳ Next | |
+| M2-DB-01 | ✅ Done 2026-12-09 | Owner's PC: `mvnw verify` BUILD SUCCESS, **76 tests, 0 failures, 0 errors, 0 skipped** (67 earlier + 9 new): `FlywayMigrationTest` 6 (V1 and V2 applied; 26 tables; GiST index; exactly LK 119, 1990, 110; no support contacts; temporary database only), `SchemaMatchesApprovedDraftTest` 3 (starts empty; Flyway database equals the draft, **0 differences**; planted difference detected). Temporary `postgis/postgis:17-3.5` containers only; local `autorescue-db` checked unchanged before and after. Migration plan: database v1.3 §10 |
+| M2-DB-02 | ⏳ Next | |
 
 ## Definition of Done (every task)
 
@@ -66,7 +67,7 @@ Google's closed-testing period in M12 adds calendar time that isn't work time.
 |---|---|---|---|---|---|---|
 | M2-BE-01 | P1 | ✅ **Done 2026-12-09.** Create Spring Boot **4.2** project (Java 21, Maven Wrapper; D10), package-by-feature skeleton for the **11 feature modules + `common`** | — | 4 | ADR-01, arch §4 | `./mvnw verify` green; module folders match arch §4 (`ModuleStructureTest`) |
 | M2-BE-02 | P1 | ✅ **Done 2026-12-09.** ArchUnit rules: module boundaries (§4.1 rules 1–4 and the diagram's arrows), no cycles, layer direction as in arch §4.2 (api/web → application → domain; infra used only by application; infra uses domain), no Spring web code in domain | M2-BE-01 | 4 | arch §4.1, §4.2 | ArchUnit test fails on a planted violation, passes on clean code (`ArchitectureRulesSelfTest`) |
-| M2-DB-01 | P1 | Flyway V1 from `03-database-schema-draft.sql` v1.2 (26 tables, triggers, views, seeds incl. LK emergency numbers) | M2-BE-01 | 6 | DB v1.2 | Migration runs on empty PostGIS 17-3.5; schema diff vs draft = 0 |
+| M2-DB-01 | P1 | ✅ **Done 2026-12-09.** Flyway V1 from `03-database-schema-draft.sql` v1.2 (26 tables, triggers, views, seeds incl. LK emergency numbers) | M2-BE-01 | 6 | DB v1.2 | Migration runs on empty PostGIS 17-3.5; schema diff vs draft = 0 |
 | M2-DB-02 | P1 | Port the 47 + UI-7 database tests to JUnit + Testcontainers (postgis/postgis:17-3.5) | M2-DB-01 | 10 | DB §9, SM §9.2 | All DB tests pass in CI; capacity, retention, anonymisation and emergency-not-empty triggers covered |
 | M2-BE-03 | P1 | ✅ **Done 2026-12-09.** RFC 9457 `ProblemDetail` handler with `code`; the 31 error codes as an enum + mapping table (`common.error`: `ErrorCode`, `ApiException`, `ApiExceptionHandler`) | M2-BE-01 | 4 | API §5 | Unit test per code; unknown exceptions → 500 without stack trace |
 | M2-BE-04 | P1 | springdoc OpenAPI: serve the contract; contract test that the running API matches `openapi.yaml` v1.2 | M2-BE-01 | 5 | API-1…7 | Diff test in CI; Swagger UI only in dev profile |

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/03-database.md` (+ `docs/03-database-schema-draft.sql`) |
-| **Version** | **1.2, approved** 2026-12-09 (DB-A…DB-G; SM-1; UI-5/UI-7) |
+| **Version** | **1.3** (1.2 approved 2026-12-09: DB-A…DB-G; SM-1; UI-5/UI-7; 1.3: §10 migration plan as built in M2-DB-01) |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · architecture v1.0 |
 | **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **47 tests passed**, including real two-session races on provider capacity and on suspension versus acceptance (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.3 | 2026-12-09 | M2-DB-01 (decision A1): §10 rewritten. V1 = complete structure (26 tables), V2 = Sri Lanka emergency numbers, V3+ = later changes; tested against the draft with 0 differences. No change to the schema itself |
 | 1.2 | 2026-12-09 | UI-5/UI-7: `emergency_contacts` (seeded for Sri Lanka) and `support_contacts` (empty until the owner provides details), with validation and a never-empty rule (§5.7); 9 more checks |
 | 1.1 | 2026-12-09 | SM-1: three admin/support close reasons, replacement-request link, support-intervention flag, capacity trigger refuses non-APPROVED providers (§5.6); 10 more tests (§9) |
 | 1.0 | 2026-12-09 | DB-A provider capacity (§5.4) · DB-D derived statistics with triggers and reconciliation (§5.5) · DB-E/DB-G data classification, retention and anonymisation (§8) · re-validated: 37 tests (§9) |
@@ -723,19 +724,23 @@ These tests become automated **Testcontainers** tests (with the real `postgis/po
 
 ---
 
-## 10. Migration plan (Flyway, built milestone by milestone)
+## 10. Migration plan (Flyway)
 
-| Migration | Contents | Milestone |
+Decided at M2-DB-01 (decision A1, 2026-12-09). The earlier plan of seven migrations, one per milestone, was replaced: the whole approved design already exists, so it is created in one step and tested as a whole.
+
+| Migration | Contents | Status |
 |---|---|---|
-| `V1__extensions.sql` | `postgis`, `citext` | M2 |
-| `V2__identity.sql` | users, refresh_tokens | M3 |
-| `V3__catalog_vehicles.sql` | catalogue tables, vehicles + seed data (categories, fuel types, common Sri Lankan brands/models, services) | M4 |
-| `V4__providers.sql` | providers and the four provider tables, GiST index | M5 |
-| `V5__audit.sql` | admin_audit_log + protection triggers | M7 |
-| `V6__assistance.sql` | problem types, requests, attempts, history, capacity and offer-counter triggers, reconciliation view | M9 |
-| `V7__notifications_reviews_reset.sql` | device_tokens, notifications, outbox_messages, reviews + rating trigger, password_reset_tokens | M10 |
+| `V1__baseline_schema.sql` | The complete structure of `03-database-schema-draft.sql` v1.2, unchanged: extensions `postgis` and `citext`, all **26 tables** (including `emergency_contacts` and `support_contacts`), constraints, 26 indexes, 6 functions, 7 triggers, 1 view | ✅ M2-DB-01 |
+| `V2__seed_lk_emergency_contacts.sql` | The draft's INSERT, unchanged: Sri Lanka Police 119, Ambulance (Suwa Seriya) 1990, Fire and rescue 110. **No support contacts** (UI-5: the owner provides them before launch) | ✅ M2-DB-01 |
+| `V3__…` and later | Every later change to the database, as a new file | when needed |
 
-Each migration is tested by Testcontainers before it's committed. Migrations are **never edited after being applied**; changes are new migrations.
+Files: `backend/src/main/resources/db/migration/`. Flyway applies them when the backend starts and records each one in `flyway_schema_history`.
+
+**How they are tested (every `mvnw verify`; Docker Desktop must be running).** Testcontainers starts brand-new temporary `postgis/postgis:17-3.5` databases and removes them afterwards; the developer's `autorescue-db` is never used by tests.
+- `FlywayMigrationTest` starts the application on a temporary database: V1 and V2 applied successfully, exactly the 26 approved tables, the GiST index on `providers.location` (`geography(Point,4326)`), exactly the three LK numbers, no support contacts, and proof that the connection is the temporary database.
+- `SchemaMatchesApprovedDraftTest` builds one database with Flyway and another by running the draft file itself, and compares complete catalogue snapshots (`SchemaSnapshot`): tables, views, sequences, columns with exact types, NOT NULL, defaults, identity and generated columns, every PRIMARY KEY, FOREIGN KEY (with ON DELETE and deferrable), CHECK and UNIQUE constraint, every index definition, function source, trigger definition, view query, and the seeded rows. Result: **0 differences**. A self-check plants a new column and drops an index, and both must be reported.
+
+**Rules.** A migration is **never edited after being applied** to any database; corrections are new migrations. The first migration of the developer's local database happens in M2-BE-05, not before.
 
 ---
 
