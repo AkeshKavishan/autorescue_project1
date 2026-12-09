@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Specification** | [`openapi.yaml`](openapi.yaml), OpenAPI 3.1 |
-| **Version** | **1.1, approved** 2026-12-09 (API-1…API-7; 1.1 adds SM-1 fields) |
+| **Version** | **1.2, approved** 2026-12-09 (API-1…API-7; 1.1 SM-1 fields; 1.2 contact endpoints) |
 | **Date** | 2026-12-09 |
-| **Consistent with** | SRS v1.0.4 · state machines v1.0 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.1 · architecture v1.1 · database v1.0 |
+| **Consistent with** | SRS v1.0.5 · state machines v1.0 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.1 · architecture v1.1 · database v1.0 |
 | **Validated** | `redocly lint`: **valid, 0 errors, 0 warnings**. Automated checks: every operation has roles and SRS links, every protected operation declares 401/403, and all 74 MVP requirements are covered (§6) |
 
 > **What is an API specification?** The API is the set of "doors" the mobile app uses to talk to the backend: each door is a URL plus a method (GET = read, POST = create or act, PUT = replace, PATCH = change part, DELETE = remove). The specification describes **exactly** what each door accepts and returns, including every error. It's written in the **OpenAPI** standard, so tools can check it automatically, show it as an interactive page (Swagger UI, from M2), and later check that the Java code matches it. The Flutter app (M8) is built against this contract.
@@ -220,6 +220,15 @@ On the server, each operation will also check **ownership** (your vehicle, your 
 - New notification types `REQUEST_REASSIGNED` and `SUPPORT_INTERVENTION`.
 - `POST …/accept` documents `403 ACCOUNT_DISABLED` for a suspended provider.
 - No new endpoints and no new error codes: suspension and support decisions happen only in the admin website.
+
+## 7c. Version 1.2 additions (UI-5, UI-7, 2026-12-09)
+
+| Method | Path | Role | Rel. | Purpose |
+|---|---|---|---|---|
+| GET | `/emergency-contacts?country=LK` | Public | A | Emergency numbers with name, description, source and last-verified date. `ETag` / `304` caching. Never empty |
+| GET | `/support-contacts?country=LK` | Public | A | AutoRescue support phone, WhatsApp and email. **May be empty** until the owner provides details |
+
+**App behaviour:** the app ships with a bundled emergency list, replaces it with the server list whenever one arrives, and keeps the last one for offline use. Editing happens only in the admin website (page A12), with an audit entry. Totals are now **45 paths / 52 operations**.
 
 ## 8. Decisions (approved 2026-12-09)
 

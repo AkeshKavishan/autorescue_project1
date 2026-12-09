@@ -2,7 +2,7 @@
 
 **Vehicle assistance and garage discovery platform.** AutoRescue helps vehicle owners in Sri Lanka find verified garages, mobile mechanics and roadside assistance providers that can actually help with **their vehicle** and **their problem**, near **where they are**.
 
-> **Status:** **M0 complete** (2026-12-08): Java 21, Git, Docker and PostgreSQL 17 + PostGIS 3.5 verified locally. **Next: M1 — design documentation.** No application code yet.
+> **Status:** **M0 complete** (2026-12-08). **M1 design documentation complete and waiting for your final approval** (2026-12-09): review package in `docs/08-m1-review.md`. No application code yet.
 > The Flutter/Android toolchain is set up at the start of M8 (decision D9 in the plan).
 > Full plan, architecture, database design and API design: [`docs/00-project-plan.md`](docs/00-project-plan.md)
 
@@ -283,7 +283,7 @@ Run these from `D:\dev\autorescue\infra`.
 | Milestone | Status |
 |---|---|
 | M0 Environment & repository | ✅ Done 2026-12-08 (GitHub push pending) |
-| M1 Design docs (SRS, schema, OpenAPI, state machines, wireframes) | 🔄 In progress: steps 1–8 approved, step 9 (screen designs) started (see plan §10b) |
+| M1 Design docs (SRS, architecture, database, OpenAPI, state machines, UI + design system + mockups, backlog) | 🔎 Complete, waiting for final approval (`docs/08-m1-review.md`) |
 | M2 Backend foundation (Spring Boot, Flyway, CI) | ⏳ |
 | M3 Auth & users | ⏳ |
 | M4 Catalog & vehicles | ⏳ |

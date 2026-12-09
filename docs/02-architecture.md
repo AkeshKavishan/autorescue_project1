@@ -3,13 +3,14 @@
 | | |
 |---|---|
 | **Document** | `docs/02-architecture.md` |
-| **Version** | **1.3, approved** 2026-12-09 |
+| **Version** | **1.4, approved** 2026-12-09 |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.4 | 2026-12-09 | UI-5/UI-7: `catalog` module owns server-managed emergency and support contacts (public, cached endpoints; admin-managed with audit); the app bundles and caches emergency numbers for offline use |
 | 1.3 | 2026-12-09 | SM-1: `admin` module orchestrates suspensions (one transaction, using `assistance` services) and the support-intervention queue; capacity trigger refuses non-approved providers (§5.2) |
 | 1.2 | 2026-12-09 | §5.9: the device changing its password stays logged in; security notification (API-7, FR-AUTH-12) |
 | 1.1 | 2026-12-09 | Aligned with database design v1.0: provider capacity in the safety layers (§5.2), `ReconciliationJob` (§5.4), error code `PROVIDER_AT_CAPACITY` (§5.5) |
@@ -167,7 +168,7 @@ flowchart TB
 |---|---|---|---|
 | `auth` | refresh_tokens, password_reset_tokens | Login, token issue/rotation/reuse detection, password reset | FR-AUTH-* |
 | `user` | users | Profile, password change, `token_version`, **account deletion orchestration** (checks active requests, hides the provider, removes vehicle data; AD-08) | FR-USER-* |
-| `catalog` | vehicle_categories, fuel_types, vehicle_brands, vehicle_models, services, problem_types, problem_type_services | Reference data | FR-CAT-* |
+| `catalog` | vehicle_categories, fuel_types, vehicle_brands, vehicle_models, services, problem_types, problem_type_services, **emergency_contacts, support_contacts** | Reference data; per-country emergency and support contacts (public read with ETag caching; admin edits audited; never-empty rule) | FR-CAT-*, FR-ADMIN-10 |
 | `vehicle` | vehicles | Customer vehicles | FR-VEH-* |
 | `provider` | providers, provider_services, provider_vehicle_compatibility, provider_operating_hours, provider_verification_documents | Business profiles, availability, documents | FR-PROV-* |
 | `discovery` | — (reads `provider` via PostGIS queries) | Matching, ranking, open-now | FR-DISC-*, BR-01…02 |

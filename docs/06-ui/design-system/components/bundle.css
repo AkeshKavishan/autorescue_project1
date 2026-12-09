@@ -1,0 +1,89 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block");
+
+/* AutoRescue component styles. Every value is a token (var(--…)); no raw colours. */
+.ar { font-family: var(--font-sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+.ar * { box-sizing: border-box; }
+.ar-icon { font-family: "Material Symbols Rounded"; font-size: var(--icon); line-height: 1; font-weight: normal; font-style: normal; display: inline-block; width: 1em; height: 1em; overflow: hidden; white-space: nowrap; -webkit-font-feature-settings: "liga"; font-feature-settings: "liga"; flex: none; }
+.ar-icon.fill { font-variation-settings: "FILL" 1; }
+.ar-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.ar-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+
+/* Buttons */
+.ar-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--button-height); min-width: var(--touch-min); padding: 0 var(--space-6); border-radius: var(--radius-md); border: 2px solid transparent; font: 600 16px/24px var(--font-sans); cursor: pointer; text-decoration: none; }
+.ar-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ar-btn--primary { background: var(--primary); color: var(--on-primary); }
+.ar-btn--secondary { background: var(--surface); color: var(--primary); border-color: var(--primary); }
+.ar-btn--text { background: transparent; color: var(--primary); padding: 0 var(--space-3); }
+.ar-btn--danger { background: var(--surface); color: var(--error); border-color: var(--error); }
+.ar-btn--block { width: 100%; }
+.ar-btn[disabled] { background: var(--surface-alt); color: var(--ink-muted); border-color: var(--divider); cursor: not-allowed; }
+
+/* Emergency button: the only orange fill in the app */
+.ar-emergency { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--emergency-height); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-xl); background: var(--emergency); color: var(--on-emergency); font: 700 18px/26px var(--font-sans); box-shadow: var(--elevation-2); cursor: pointer; text-align: left; }
+.ar-emergency:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ar-emergency .ar-icon { font-size: 28px; }
+.ar-emergency small { display: block; font: 400 14px/20px var(--font-sans); }
+.ar-emergency--call { background: var(--surface); color: var(--emergency); border: 2px solid var(--emergency); box-shadow: none; }
+
+/* Emergency contact row */
+.ar-contact { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--elevation-1); }
+.ar-contact__num { font: 700 24px/32px var(--font-sans); color: var(--emergency); min-width: 64px; }
+.ar-contact__body { flex: 1; }
+.ar-contact__name { font: 600 16px/24px var(--font-sans); }
+.ar-contact__meta { font: 400 12px/16px var(--font-sans); color: var(--ink-muted); }
+.ar-contact__call { width: var(--touch-min); height: var(--touch-min); border-radius: var(--radius-full); border: 0; background: var(--emergency); color: var(--on-emergency); display: grid; place-items: center; cursor: pointer; }
+
+/* Provider card */
+.ar-card { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--elevation-1); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.ar-card__head { display: flex; gap: var(--space-3); align-items: flex-start; }
+.ar-avatar { width: 48px; height: 48px; border-radius: var(--radius-md); background: var(--primary-tint); color: var(--primary); display: grid; place-items: center; flex: none; }
+.ar-card__title { font: 600 18px/26px var(--font-sans); margin: 0; }
+.ar-card__meta { font: 400 14px/20px var(--font-sans); color: var(--ink-muted); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; }
+.ar-card__meta .ar-icon { font-size: 18px; }
+.ar-card__actions { display: flex; gap: var(--space-2); }
+.ar-card__actions .ar-btn { flex: 1; min-height: var(--touch-min); padding: 0 var(--space-3); }
+
+/* Text field */
+.ar-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.ar-field__label { font: 600 14px/20px var(--font-sans); }
+.ar-field__input { min-height: var(--touch-min); padding: 0 var(--space-4); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 400 16px/24px var(--font-sans); }
+.ar-field__input::placeholder { color: var(--ink-muted); }
+.ar-field__input:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
+.ar-field__help { font: 400 14px/20px var(--font-sans); color: var(--ink-muted); }
+.ar-field--error .ar-field__input { border: 2px solid var(--error); }
+.ar-field--error .ar-field__help { color: var(--error); display: flex; gap: var(--space-1); align-items: center; }
+
+/* Status chip: icon + text, never colour alone */
+.ar-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-3) 0 var(--space-2); border-radius: var(--radius-full); font: 600 14px/20px var(--font-sans); }
+.ar-chip .ar-icon { font-size: 18px; }
+.ar-chip--info { background: var(--primary-tint); color: var(--primary); }
+.ar-chip--success { background: var(--success-tint); color: var(--success); }
+.ar-chip--warning { background: var(--warning-tint); color: var(--warning); }
+.ar-chip--error { background: var(--error-tint); color: var(--error); }
+.ar-chip--neutral { background: var(--surface-alt); color: var(--ink-muted); }
+
+/* Banners */
+.ar-banner { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); font: 400 14px/20px var(--font-sans); align-items: flex-start; }
+.ar-banner strong { display: block; font: 600 16px/24px var(--font-sans); }
+.ar-banner--safety { background: var(--safety-banner-bg); color: var(--safety-banner-ink); }
+.ar-banner--info { background: var(--primary-tint); color: var(--primary); }
+.ar-banner--offline { background: var(--surface-alt); color: var(--ink); border: 1px solid var(--border-control); }
+.ar-banner--error { background: var(--error-tint); color: var(--error); }
+.ar-banner a, .ar-banner button.link { color: inherit; font-weight: 600; text-decoration: underline; background: none; border: 0; padding: 0; font-size: inherit; cursor: pointer; }
+
+/* Countdown ring */
+.ar-countdown { display: flex; align-items: center; gap: var(--space-4); }
+.ar-countdown svg { width: 96px; height: 96px; transform: rotate(-90deg); flex: none; }
+.ar-countdown .track { fill: none; stroke: var(--surface-alt); stroke-width: 8; }
+.ar-countdown .bar { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; }
+.ar-countdown .bar.low { stroke: var(--warning); }
+.ar-countdown__time { font: 700 32px/40px var(--font-sans); font-variant-numeric: tabular-nums; }
+.ar-countdown__label { font: 400 14px/20px var(--font-sans); color: var(--ink-muted); }
+
+/* Bottom navigation */
+.ar-nav { display: flex; background: var(--surface); box-shadow: var(--elevation-2); border-top: 1px solid var(--divider); height: 72px; }
+.ar-nav__item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--ink-muted); font: 600 12px/16px var(--font-sans); text-decoration: none; min-width: var(--touch-min); }
+.ar-nav__pill { width: 56px; height: 32px; border-radius: var(--radius-full); display: grid; place-items: center; }
+.ar-nav__item[aria-current="page"] { color: var(--primary); }
+.ar-nav__item[aria-current="page"] .ar-nav__pill { background: var(--primary-tint); }

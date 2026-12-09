@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/01-srs.md` |
-| **Version** | **1.0.4, approved** (Q1–Q8 2026-12-08; database, API and state-machine decisions 2026-12-09) |
+| **Version** | **1.0.5, approved** (Q1–Q8 2026-12-08; database, API, state-machine and UI decisions 2026-12-09) |
 | **Date** | 2026-12-08 |
 | **Based on** | `docs/00-project-plan.md` v0.3 (decisions D1–D9) |
 | **Status** | Baseline for M1–M12. Changes are recorded in the change log below |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.0.5 | 2026-12-09 | From UI decisions UI-4/5/7: FR-ADMIN-10 server-managed emergency and support contacts, FR-ASSIST-16 clarified, FR-USER-05 theme choice, NFR-REL-04 offline emergency numbers |
 | 1.0.4 | 2026-12-09 | From state-machine decisions SM-1…SM-5: FR-ADMIN-08 suspension effects, FR-ADMIN-09 support interventions and audited corrections, FR-ASSIST-17 customer informed of reassignment or intervention, BR-15 suspension rules, BR-16 no backward steps, FR-PROV-05 clarified |
 | 1.0.3 | 2026-12-09 | From API decisions API-6/API-7: FR-AUTH-12 security notification on password change or reset; FR-REV-05 reviews show the author's first name only |
 | 1.0.2 | 2026-12-09 | From database decisions DB-A/E/G: FR-PROV-11 provider capacity, BR-14, BR-02 extended, Section 6.2 retention replaced by the detailed policy in `docs/03-database.md` §8 |
@@ -131,6 +132,7 @@ External services: Google Maps SDK (map display), Firebase Cloud Messaging (push
 | FR-USER-02 | A user **shall** be able to change their password by entering the current one. | A |
 | FR-USER-03 | A user **shall** be able to delete their account **in the app**, and also through a **web page** reachable without the app (Google Play requirement). | B |
 | FR-USER-04 | On account deletion, personal data **shall** be removed or anonymised. Records needed by other users (completed jobs, reviews) **shall** be kept without identifying the deleted person. | B |
+| FR-USER-05 | A user **shall** be able to choose a **light or dark** theme (light by default), stored on the device. | A |
 
 ### 3.3 Vehicles (VEH)
 
@@ -203,7 +205,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | FR-ASSIST-13 | Sending the same request twice (double tap, retry on bad signal) **shall not** create two requests. | B |
 | FR-ASSIST-14 | When a request ends as **REJECTED** or **EXPIRED**, the customer **shall** be shown alternatives: call a provider directly from the list, widen the radius, or try again. | B |
 | FR-ASSIST-15 | A customer **shall** be able to see their past requests. A provider **shall** be able to see their past jobs. | B |
-| FR-ASSIST-16 | The emergency flow **shall** show safety guidance: move to a safe place, use hazard lights, don't attempt repairs in traffic. For accidents with injuries, it shall point to emergency numbers **first**. | B |
+| FR-ASSIST-16 | The emergency flow **shall** show safety guidance: move to a safe place, use hazard lights, don't attempt repairs in traffic. For accidents with injuries, it shall point to emergency numbers **first**. The emergency numbers come from the server-managed list (FR-ADMIN-10), are verified against official Sri Lankan sources before launch, and stay available offline (NFR-REL-04). | B |
 | FR-ASSIST-17 | When a job is reassigned or put under a support intervention, the customer (and the provider, where relevant) **shall** be notified immediately, and the app **shall** show the replacement request or "Support is handling this job" with the support contact. | B |
 
 ### 3.8 Notifications (NOTIF)
@@ -237,6 +239,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | FR-ADMIN-07 | An admin **should** see basic statistics: counts of users, providers by status, and requests by status. | B |
 | FR-ADMIN-08 | Suspending an account **shall** take effect atomically. **Customer:** an unaccepted request is cancelled (`CANCELLED_BY_ADMIN`). **Provider:** no new offers or acceptances; open offers are withdrawn and move to the next eligible provider; an `ACCEPTED` job (provider not yet on the way) is moved to a replacement request (`REASSIGNED_BY_ADMIN`) and the customer notified immediately. Jobs already `ON_THE_WAY`, `ARRIVED` or `IN_PROGRESS` are **never silently cancelled**: a support intervention opens and the customer is notified. Every affected request is audited (BR-15). | B |
 | FR-ADMIN-09 | An admin **shall** see a queue of open support interventions and resolve each one by reassigning, closing as completed, cancelling, or **correcting a status** (including a backward correction). A reason is required, and an audit entry and history row are written (SM-3). | B |
+| FR-ADMIN-10 | Authorised admins **shall** manage, per country, the **emergency numbers** (service name, number, description, source, last-verified date) and the **AutoRescue support contacts** (phone, WhatsApp, email). Every change is audited. A country with emergency numbers can never be left with none, and invalid numbers are refused. No support number is shown until the owner provides one. | A |
 
 ---
 
@@ -273,6 +276,7 @@ See Section 4 (business rules) and `docs/04-request-state-machine.md` (M1 step 8
 | NFR-REL-01 | Reliability | Target **99.5%** monthly availability after launch (a target to measure, not a guarantee). | Uptime monitor from M11 |
 | NFR-REL-02 | Reliability | Automated daily database backups, with a restore tested at least once before launch. | M11 checklist |
 | NFR-REL-03 | Reliability | The app handles no network or slow network with clear messages and retry, never a crash or a frozen screen. | Manual tests in M8–M10 |
+| NFR-REL-04 | Reliability | Emergency numbers **shall** be available with no connection: the app ships with a bundled list and caches the latest list from the server. | Offline test in M8 and M12 |
 | NFR-SEC-01 | Security | HTTPS only in production. | M11 |
 | NFR-SEC-02 | Security | Passwords hashed with BCrypt or Argon2. Never logged or returned by the API. | Code review, tests |
 | NFR-SEC-03 | Security | Access tokens valid about 15 minutes. Refresh tokens rotate on every use and are stored only hashed. | Tests in M3 |

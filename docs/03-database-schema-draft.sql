@@ -437,6 +437,64 @@ CREATE TABLE admin_audit_log (
 CREATE INDEX ix_audit_target  ON admin_audit_log (target_type, target_id, created_at DESC);
 CREATE INDEX ix_audit_created ON admin_audit_log (created_at DESC);
 
+-- ---------------------------------------------------------------------
+-- 8b. Public contact lists (module: catalog) - UI-5, UI-7
+-- ---------------------------------------------------------------------
+CREATE TABLE emergency_contacts (
+    id                smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    country_code      char(2)      NOT NULL,
+    service_code      varchar(30)  NOT NULL CHECK (service_code ~ '^[A-Z][A-Z_]{1,29}$'),
+    name              varchar(80)  NOT NULL CHECK (length(trim(name)) > 0),
+    phone             varchar(15)  NOT NULL CHECK (phone ~ '^[0-9]{3,15}$'),   -- short codes like 119 or full numbers, digits only
+    description       varchar(300) NOT NULL CHECK (length(trim(description)) > 0),
+    source            varchar(300) NOT NULL CHECK (length(trim(source)) > 0), -- where the number was verified
+    last_verified_on  date         NOT NULL,
+    sort_order        smallint     NOT NULL DEFAULT 0,
+    active            boolean      NOT NULL DEFAULT true,
+    updated_at        timestamptz  NOT NULL DEFAULT now(),
+    updated_by        uuid         REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT ux_emergency_contacts UNIQUE (country_code, service_code)
+);
+
+CREATE TABLE support_contacts (
+    id            smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    country_code  char(2)      NOT NULL,
+    channel       varchar(10)  NOT NULL CHECK (channel IN ('PHONE','WHATSAPP','EMAIL')),
+    value         varchar(254) NOT NULL,
+    label         varchar(80),
+    sort_order    smallint     NOT NULL DEFAULT 0,
+    active        boolean      NOT NULL DEFAULT true,
+    updated_at    timestamptz  NOT NULL DEFAULT now(),
+    updated_by    uuid         REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT ux_support_contacts UNIQUE (country_code, channel, value),
+    CONSTRAINT ck_support_value CHECK (
+        (channel IN ('PHONE','WHATSAPP') AND value ~ '^\+[1-9][0-9]{7,14}$')
+     OR (channel = 'EMAIL' AND value ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'))
+);
+-- No support contacts are seeded: the real phone/WhatsApp numbers are provided by the owner before launch (UI-5).
+
+-- UI-7: a country that has emergency contacts can never be left with none.
+-- Checked at COMMIT (deferred), so an admin can replace the whole list in one transaction.
+CREATE FUNCTION check_emergency_contacts_not_empty() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM emergency_contacts WHERE country_code = OLD.country_code AND active) THEN
+        RAISE EXCEPTION 'EMERGENCY_CONTACTS_EMPTY: country % would have no active emergency contacts', OLD.country_code
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER trg_emergency_contacts_not_empty
+    AFTER UPDATE OR DELETE ON emergency_contacts
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION check_emergency_contacts_not_empty();
+
+-- Initial Sri Lanka list (verified 2026-12-09 from public sources; MUST be re-verified against
+-- official sources before launch, M12). Seeded by the catalogue migration, not by application code.
+INSERT INTO emergency_contacts (country_code, service_code, name, phone, description, source, last_verified_on, sort_order) VALUES
+ ('LK','POLICE',    'Police emergency', '119',  'Police emergency service, 24 hours',                       'Sri Lanka Police; TRCSL numbering list',  DATE '2026-12-09', 1),
+ ('LK','AMBULANCE', 'Ambulance (Suwa Seriya)', '1990', 'Free pre-hospital emergency ambulance service, 24 hours', 'Ministry of Health 1990 service; TRCSL numbering list', DATE '2026-12-09', 2),
+ ('LK','FIRE',      'Fire and rescue',  '110',  'Fire and rescue service, 24 hours',                        'Sri Lanka Police public notice, 18 Dec 2025', DATE '2026-12-09', 3);
+
 -- =====================================================================
 -- 9. Integrity triggers (DB-A capacity, DB-D derived statistics, DB-E protection)
 -- =====================================================================

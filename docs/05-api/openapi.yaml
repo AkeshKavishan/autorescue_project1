@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AutoRescue API
-  version: 1.1.0
+  version: 1.2.0
   license:
     name: Proprietary. All rights reserved.
     identifier: LicenseRef-AutoRescue-Proprietary
@@ -448,6 +448,71 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ModelItem' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /emergency-contacts:
+    get:
+      tags: [Catalog]
+      operationId: listEmergencyContacts
+      x-roles: [PUBLIC]
+      x-srs: [FR-ASSIST-16, FR-ADMIN-10]
+      summary: Emergency numbers for a country, managed by admins (UI-7)
+      description: |
+        Public, no login. The app shows these on the safety screen (S12) and the alternatives screen (S18).
+        **Offline:** the app ships with a bundled copy of this list (checked at build time) and caches the last list
+        it received, so numbers are shown even with no connection. Supports `If-None-Match`; answers `304` when unchanged.
+        The server never returns an empty list for a country that has contacts (database-enforced).
+      x-release: A
+      security: []
+      parameters:
+        - { name: country, in: query, required: false, schema: { type: string, pattern: '^[A-Z]{2}$', default: LK } }
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Current list
+          headers:
+            ETag: { description: Version of the list, schema: { type: string } }
+            Cache-Control: { description: 'e.g. public, max-age=3600', schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmergencyContactList' }
+        '304': { description: Unchanged since the given ETag; keep the cached list }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /support-contacts:
+    get:
+      tags: [Catalog]
+      operationId: listSupportContacts
+      x-roles: [PUBLIC]
+      x-srs: [FR-ASSIST-17, FR-ADMIN-10]
+      summary: AutoRescue support phone, WhatsApp and email, managed by admins (UI-5)
+      description: |
+        May be **empty** until the real support details are entered before launch; the app then shows
+        "Support contact details coming soon" instead of a number. Cached by the app like emergency contacts.
+      x-release: A
+      security: []
+      parameters:
+        - { name: country, in: query, required: false, schema: { type: string, pattern: '^[A-Z]{2}$', default: LK } }
+      responses:
+        '200':
+          description: Current list (possibly empty)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [country, contacts]
+                properties:
+                  country: { type: string }
+                  contacts:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, value]
+                      properties:
+                        channel: { type: string, enum: [PHONE, WHATSAPP, EMAIL] }
+                        value: { type: string, description: 'E.164 number for PHONE/WHATSAPP, address for EMAIL' }
+                        label: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 
   # ------------------------------------------------------------------ Vehicles
   /vehicles:
@@ -1664,6 +1729,26 @@ components:
         brandId: { type: integer }
         categoryId: { type: [integer, 'null'] }
         name: { type: string, example: Aqua }
+
+    EmergencyContactList:
+      type: object
+      required: [country, updatedAt, contacts]
+      properties:
+        country: { type: string, example: LK }
+        updatedAt: { type: string, format: date-time }
+        contacts:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [serviceCode, name, phone, description, source, lastVerifiedOn]
+            properties:
+              serviceCode: { type: string, example: POLICE }
+              name: { type: string, example: Police emergency }
+              phone: { type: string, pattern: '^[0-9]{3,15}$', example: '119' }
+              description: { type: string }
+              source: { type: string, description: Where the number was verified }
+              lastVerifiedOn: { type: string, format: date }
 
     # ---------- vehicles
     VehicleInput:

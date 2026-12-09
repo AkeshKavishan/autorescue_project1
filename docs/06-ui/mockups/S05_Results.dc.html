@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>S05 Results</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<style>
+body{margin:0}
+.ar{--bg:#F8FAFC;--sf:#FFFFFF;--sa:#F1F5F9;--dv:#E2E8F0;--bc:#64748B;--ink:#0F172A;--mut:#475569;--pr:#123C8C;--onp:#FFFFFF;--pt:#E8EEF9;--em:#C2410C;--one:#FFFFFF;--ac:#EA580C;--ok:#15803D;--okt:#DCFCE7;--wn:#B45309;--wnt:#FEF3C7;--er:#B91C1C;--ert:#FEE2E2;--sb:#FFEDD5;--si:#7C2D12;--fo:#2563EB;font-family:"Noto Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.ar[data-t=dark]{--bg:#0B1220;--sf:#111A2E;--sa:#1A2540;--dv:#24314F;--bc:#7C8BA1;--ink:#E2E8F0;--mut:#94A3B8;--pr:#7EA6F2;--onp:#0B1220;--pt:#17264A;--em:#FB923C;--one:#0B1220;--ac:#FB923C;--ok:#4ADE80;--okt:#0F2A1A;--wn:#FBBF24;--wnt:#2E2108;--er:#F87171;--ert:#2E1215;--sb:#3B1D0A;--si:#FED7AA;--fo:#93C5FD}
+.i{font-family:"Material Symbols Rounded";font-size:24px;line-height:1;font-weight:400;font-style:normal;display:inline-block;white-space:nowrap;font-feature-settings:"liga";flex:none}
+.f{font-variation-settings:"FILL" 1}
+.ar a{text-decoration:none;color:inherit}
+.ar button,.ar input,.ar textarea,.ar select{font-family:inherit}
+:focus-visible{outline:2px solid var(--fo);outline-offset:2px}
+</style>
+</helmet>
+<div class="ar" data-t="{{theme}}" style="width:390px;height:844px;display:flex;flex-direction:column;overflow:hidden"><header style="display:flex;align-items:center;gap:4px;padding:8px 8px 8px 4px;background:var(--sf);border-bottom:1px solid var(--dv)">
+<a href="S04_FindGarage.dc.html" aria-label="Back" style="width:48px;height:48px;display:grid;place-items:center"><span class="i" aria-hidden="true">arrow_back</span></a>
+<h1 style="margin:0;flex:1;font-size:20px;line-height:28px;font-weight:700">Garages near you</h1>
+
+<a href="S12_Safety.dc.html" aria-label="Emergency numbers" style="width:48px;height:48px;display:grid;place-items:center;color:var(--em)"><span class="i f" aria-hidden="true">emergency</span></a>
+</header>
+<div style="padding:12px 16px 8px;display:flex;flex-direction:column;gap:10px;background:var(--sf)">
+<div role="tablist" style="display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--sa)">
+<button role="tab" onClick="{{showList}}" aria-selected="{{listSel}}" style="display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;flex:1;border-radius:999px;font-size:14px;font-weight:600;border:0;background:{{listBg}};color:{{listFg}}"><span class="i" style="font-size:20px" aria-hidden="true">list</span>List</button>
+<button role="tab" onClick="{{showMap}}" aria-selected="{{mapSel}}" style="display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;flex:1;border-radius:999px;font-size:14px;font-weight:600;border:0;background:{{mapBg}};color:{{mapFg}}"><span class="i" style="font-size:20px" aria-hidden="true">map</span>Map</button>
+</div>
+<div style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)"><span style="flex:1">Breakdown repair · Car · Hybrid · within 15 km</span><a href="#" style="color:var(--pr);font-weight:600;display:flex;align-items:center;gap:4px;padding:8px 0"><span class="i" style="font-size:20px" aria-hidden="true">tune</span>Sort</a></div>
+</div>
+<main style="flex:1;overflow:auto;padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px">
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin:0;font-size:14px;color:var(--mut)">Finding garages near you…</p>
+<div style="background:var(--sf);border-radius:16px;padding:14px;display:flex;gap:12px"><div style="width:48px;height:48px;border-radius:12px;background:var(--sa)"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div style="height:18px;width:70%;border-radius:6px;background:var(--sa)"></div><div style="height:14px;width:90%;border-radius:6px;background:var(--sa)"></div><div style="height:14px;width:50%;border-radius:6px;background:var(--sa)"></div></div></div><div style="background:var(--sf);border-radius:16px;padding:14px;display:flex;gap:12px"><div style="width:48px;height:48px;border-radius:12px;background:var(--sa)"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div style="height:18px;width:70%;border-radius:6px;background:var(--sa)"></div><div style="height:14px;width:90%;border-radius:6px;background:var(--sa)"></div><div style="height:14px;width:50%;border-radius:6px;background:var(--sa)"></div></div></div><div style="background:var(--sf);border-radius:16px;padding:14px;display:flex;gap:12px"><div style="width:48px;height:48px;border-radius:12px;background:var(--sa)"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div style="height:18px;width:70%;border-radius:6px;background:var(--sa)"></div><div style="height:14px;width:90%;border-radius:6px;background:var(--sa)"></div><div style="height:14px;width:50%;border-radius:6px;background:var(--sa)"></div></div></div>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:24px 8px">
+<img src="/_blob/63b61c7e2d9851ed40658805266f1815" alt="No providers found nearby" style="width:240px;border-radius:24px">
+<h2 style="margin:0;font-size:20px;line-height:28px">No garages found within 15 km</h2>
+<p style="margin:0;font-size:16px;line-height:24px;color:var(--mut)">Try a wider area or another service. In danger? Call the emergency numbers.</p>
+<a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--pr);color:var(--onp);width:100%">Widen to 30 km</a>
+<a href="S04_FindGarage.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--sf);color:var(--pr);border:2px solid var(--pr);width:100%">Change service</a>
+</div>
+</sc-if>
+<sc-if value="{{listView}}" hint-placeholder-val="{{ true }}">
+<article style="background:var(--sf);border-radius:16px;box-shadow:0 1px 3px #0F172A1F;padding:14px;display:flex;flex-direction:column;gap:10px">
+<a href="S06_ProviderDetails.dc.html" style="display:flex;gap:12px;align-items:flex-start">
+<span style="width:48px;height:48px;border-radius:12px;background:var(--pt);color:var(--pr);display:grid;place-items:center"><span class="i f" aria-hidden="true">garage</span></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;line-height:26px;font-weight:600">Silva Auto Works</span>
+<span style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:14px;color:var(--mut)"><span>2.4 km approx.</span><span style="display:flex;align-items:center;gap:2px"><span class="i f" style="font-size:16px;color:var(--ac)" aria-hidden="true">star</span>4.6 (38)</span><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--okt);color:var(--ok);font-size:13px;line-height:20px;font-weight:600"><span class="i f" style="font-size:16px" aria-hidden="true">check_circle</span>Open now</span></span>
+<span style="font-size:14px;color:var(--mut)">Breakdown repair · Hybrid cars</span></span></a>
+<div style="display:flex;gap:8px"><a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--sf);color:var(--pr);border:2px solid var(--pr);flex:1;min-height:48px"><span class="i" aria-hidden="true">call</span>Call</a><a href="S06_ProviderDetails.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--pr);color:var(--onp);flex:1;min-height:48px">Details</a></div>
+</article>
+<article style="background:var(--sf);border-radius:16px;box-shadow:0 1px 3px #0F172A1F;padding:14px;display:flex;flex-direction:column;gap:10px">
+<a href="S06_ProviderDetails.dc.html" style="display:flex;gap:12px;align-items:flex-start">
+<span style="width:48px;height:48px;border-radius:12px;background:var(--pt);color:var(--pr);display:grid;place-items:center"><span class="i f" aria-hidden="true">build</span></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;line-height:26px;font-weight:600">Lanka Roadside Mechanics</span>
+<span style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:14px;color:var(--mut)"><span>3.1 km approx.</span><span style="display:flex;align-items:center;gap:2px"><span class="i f" style="font-size:16px;color:var(--ac)" aria-hidden="true">star</span>4.4 (21)</span><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--okt);color:var(--ok);font-size:13px;line-height:20px;font-weight:600"><span class="i f" style="font-size:16px" aria-hidden="true">check_circle</span>Open now</span></span>
+<span style="font-size:14px;color:var(--mut)">Comes to you · Breakdown repair</span></span></a>
+<div style="display:flex;gap:8px"><a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--sf);color:var(--pr);border:2px solid var(--pr);flex:1;min-height:48px"><span class="i" aria-hidden="true">call</span>Call</a><a href="S06_ProviderDetails.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--pr);color:var(--onp);flex:1;min-height:48px">Details</a></div>
+</article>
+<article style="background:var(--sf);border-radius:16px;box-shadow:0 1px 3px #0F172A1F;padding:14px;display:flex;flex-direction:column;gap:10px">
+<a href="S06_ProviderDetails.dc.html" style="display:flex;gap:12px;align-items:flex-start">
+<span style="width:48px;height:48px;border-radius:12px;background:var(--pt);color:var(--pr);display:grid;place-items:center"><span class="i f" aria-hidden="true">tire_repair</span></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;line-height:26px;font-weight:600">Perera Tyre Centre</span>
+<span style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:14px;color:var(--mut)"><span>3.9 km approx.</span><span style="display:flex;align-items:center;gap:2px"><span class="i f" style="font-size:16px;color:var(--ac)" aria-hidden="true">star</span>4.8 (112)</span><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--sa);color:var(--mut);font-size:13px;line-height:20px;font-weight:600"><span class="i" style="font-size:16px" aria-hidden="true">schedule</span>Closed</span></span>
+<span style="font-size:14px;color:var(--mut)">Breakdown repair · Tyres</span></span></a>
+<div style="display:flex;gap:8px"><a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--sf);color:var(--pr);border:2px solid var(--pr);flex:1;min-height:48px"><span class="i" aria-hidden="true">call</span>Call</a><a href="S06_ProviderDetails.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--pr);color:var(--onp);flex:1;min-height:48px">Details</a></div>
+</article>
+</sc-if>
+<sc-if value="{{mapView}}" hint-placeholder-val="{{ false }}">
+<div role="img" aria-label="Map showing 3 garages near your location" style="position:relative;height:380px;border-radius:16px;overflow:hidden;background:var(--sa)">
+<div style="position:absolute;left:-20px;top:150px;width:440px;height:14px;background:var(--sf);transform:rotate(-12deg)"></div>
+<div style="position:absolute;left:170px;top:-20px;width:14px;height:440px;background:var(--sf)"></div>
+<div style="position:absolute;left:40px;top:40px;width:90px;height:70px;border-radius:12px;background:var(--okt)"></div>
+<div style="position:absolute;left:150px;top:160px;width:28px;height:28px;border-radius:999px;background:var(--pr);border:4px solid var(--sf)"></div>
+<span class="i f" style="position:absolute;left:70px;top:140px;font-size:36px;color:var(--pr)" aria-hidden="true">location_on</span><span class="i f" style="position:absolute;left:250px;top:90px;font-size:36px;color:var(--pr)" aria-hidden="true">location_on</span><span class="i f" style="position:absolute;left:240px;top:260px;font-size:36px;color:var(--mut)" aria-hidden="true">location_on</span>
+</div>
+<article style="background:var(--sf);border-radius:16px;box-shadow:0 1px 3px #0F172A1F;padding:14px;display:flex;flex-direction:column;gap:10px">
+<a href="S06_ProviderDetails.dc.html" style="display:flex;gap:12px;align-items:flex-start">
+<span style="width:48px;height:48px;border-radius:12px;background:var(--pt);color:var(--pr);display:grid;place-items:center"><span class="i f" aria-hidden="true">garage</span></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:18px;line-height:26px;font-weight:600">Silva Auto Works</span>
+<span style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:14px;color:var(--mut)"><span>2.4 km approx.</span><span style="display:flex;align-items:center;gap:2px"><span class="i f" style="font-size:16px;color:var(--ac)" aria-hidden="true">star</span>4.6 (38)</span><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--okt);color:var(--ok);font-size:13px;line-height:20px;font-weight:600"><span class="i f" style="font-size:16px" aria-hidden="true">check_circle</span>Open now</span></span>
+<span style="font-size:14px;color:var(--mut)">Breakdown repair · Hybrid cars</span></span></a>
+<div style="display:flex;gap:8px"><a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--sf);color:var(--pr);border:2px solid var(--pr);flex:1;min-height:48px"><span class="i" aria-hidden="true">call</span>Call</a><a href="S06_ProviderDetails.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-size:16px;font-weight:600;background:var(--pr);color:var(--onp);flex:1;min-height:48px">Details</a></div>
+</article>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "state": {"editor": "enum", "options": ["results", "loading", "empty"], "default": "results"}, "$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+state = { view: 'list' };
+renderVals() {
+const st = this.props.state ?? 'results';
+const ok = st === 'results';
+const list = this.state.view === 'list';
+return {
+theme: this.props.theme ?? 'light',
+isLoading: st === 'loading', isEmpty: st === 'empty',
+listView: ok && list, mapView: ok && !list,
+listSel: list ? 'true' : 'false', mapSel: list ? 'false' : 'true',
+listBg: list ? 'var(--sf)' : 'transparent', listFg: list ? 'var(--pr)' : 'var(--mut)',
+mapBg: list ? 'transparent' : 'var(--sf)', mapFg: list ? 'var(--mut)' : 'var(--pr)',
+showList: () => this.setState({ view: 'list' }), showMap: () => this.setState({ view: 'map' })
+};
+}
+}
+</script>
+</body>
+</html>

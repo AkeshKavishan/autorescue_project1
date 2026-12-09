@@ -1,4 +1,4 @@
-# AutoRescue — Project Plan & Architecture (v0.8)
+# AutoRescue — Project Plan & Architecture (v0.9)
 
 > Status: **Decisions D1–D8 confirmed** (see the end of this file). M0 (environment setup) is in progress.
 > This file is the living source of truth. When a requirement changes, update it here first.
@@ -8,6 +8,7 @@
 | Version | Date | Change |
 |---|---|---|
 | v0.1 | 2026-12-08 | Initial plan |
+| v0.9 | 2026-12-09 | M1 steps 9–10 done, waiting for final M1 approval: UI v1.0 (UI-1…UI-7 applied), design system, logo, 18 clickable mockups + dark/offline boards, emergency-journey test (22 scenarios, 3 gaps fixed), development backlog M2–M12 (79 tasks, ~548 h). SRS v1.0.5, architecture v1.4, database v1.2, API v1.2 (emergency and support contacts). Review package: `docs/08-m1-review.md` |
 | v0.8 | 2026-12-09 | State machines v1.0 approved (SM-1…SM-5 with conditions): suspension handling with replacement requests and support interventions, no backward steps, provider-only completion. Database v1.1, API v1.1, SRS v1.0.4, architecture v1.3 aligned; 47 database tests incl. suspension-versus-acceptance races |
 | v0.7 | 2026-12-09 | API specification v1.0 approved (API-1…API-7 with conditions): 43 paths / 50 operations (plan's 40 paths + 3 new), 31 error codes (8 approved + 23 supporting), roles and SRS links on every operation, 0 lint warnings. SRS v1.0.3 (FR-AUTH-12, FR-REV-05), architecture v1.2. Step 8 state machines drafted. **The endpoint table in §6A is superseded by `docs/05-api/`** |
 | v0.6 | 2026-12-09 | Database design v1.0 approved (DB-A…DB-G with conditions): provider job capacity, trigger-maintained statistics with nightly reconciliation, data classification and retention policy, account anonymisation. SRS v1.0.2, architecture v1.1, sequence diagrams v1.1 aligned. New error code `PROVIDER_AT_CAPACITY` |
@@ -821,7 +822,7 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 
 | Step | Deliverable | File | Status |
 |---|---|---|---|
-| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.4 approved |
+| 1 | Software Requirements Specification | `docs/01-srs.md` | ✅ v1.0.5 (1.0.4 approved; 1.0.5 adds the approved UI-4/5/7 items) |
 | 2 | Use-case model | `docs/uml/use-cases.md` | ✅ v1.0 approved |
 | 3 | Activity diagrams | `docs/uml/activity-diagrams.md` | ✅ v1.0 approved |
 | 4 | Sequence diagrams (incl. outbox SD-09) | `docs/uml/sequence-diagrams.md` | ✅ v1.1 approved |
@@ -829,8 +830,8 @@ The step-by-step instructions live in the repository's **`README.md` → "M0: Lo
 | 6 | Database design + validated schema draft (47 tests) | `docs/03-database.md`, `docs/03-database-schema-draft.sql` | ✅ v1.1 approved 2026-12-09 |
 | 7 | API specification (OpenAPI): 43 paths, 50 operations, 31 error codes incl. the 8 approved | `docs/05-api/openapi.yaml`, `docs/05-api/README.md` | ✅ v1.1 approved 2026-12-09 |
 | 8 | Request and attempt state machines (model-checked, race-tested) | `docs/04-request-state-machine.md` | ✅ v1.0 approved 2026-12-09 |
-| 9 | Screen designs and design tokens | `docs/06-ui/` | 🔄 Started |
-| 10 | Development task backlog (M2–M12) | `docs/07-dev-backlog.md` | ⏳ |
+| 9 | Screens, design system, logo, clickable mockups, emergency-journey test | `docs/06-ui/` | ✅ v1.0, waiting for final M1 approval |
+| 10 | Development task backlog (M2–M12) | `docs/07-dev-backlog.md` | ✅ v1.0, waiting for final M1 approval |
 
 > Where Sections 5–6 of this plan differ in detail from `docs/02-architecture.md` or `docs/03-database.md`, **those documents win**: they are the approved, more recent design.
 

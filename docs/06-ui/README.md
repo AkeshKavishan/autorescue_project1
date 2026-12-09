@@ -1,14 +1,19 @@
-# AutoRescue — Screens and Navigation (M1 step 9, part 1)
+# AutoRescue — Screens, Navigation and Visual Design (M1 step 9)
 
 | | |
 |---|---|
 | **Document** | `docs/06-ui/README.md` |
-| **Version** | 0.1, **draft for review** |
+| **Version** | 1.0, **for final M1 review** (UI-1…UI-7 approved 2026-12-09) |
 | **Date** | 2026-12-09 |
-| **Consistent with** | SRS v1.0.4 · use cases v1.0 · activity diagrams v1.0 · state machines v1.0 · API v1.1 |
-| **Part 2 (after your answers in §8)** | Visual design system (colours, fonts, spacing, components) and clickable screen mockups |
+| **Consistent with** | SRS v1.0.5 · use cases v1.0 · activity diagrams v1.0 · state machines v1.0 · API v1.2 · architecture v1.4 · database v1.2 |
+| **Design files** | Design system, logo, mockups and the emergency-journey test: §9–§11. Copies of every file are in this folder |
 
-> **What this document decides.** *Which* screens exist, *how* users move between them, and *what each screen must show and do*, all derived from the approved requirements. It doesn't decide the look (colours, fonts, icons); that's part 2, once you've chosen a visual direction (§8). Each screen lists the API calls it uses and the requirements it serves, so nothing is designed that wasn't required, and nothing required is forgotten.
+> **What this document decides.** *Which* screens exist, *how* users move between them, *what each screen must show and do*, and (since v1.0) *how it looks*: the approved visual direction, the design system and the clickable mockups. Each screen lists the API calls it uses and the requirements it serves, so nothing is designed that wasn't required, and nothing required is forgotten.
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-09 | Screens, navigation, states, decisions UI-1…UI-7 proposed |
+| 1.0 | 2026-12-09 | UI-1…UI-7 approved and applied: design system, logo, 18 mockups (+ dark/offline boards), A12 contacts page, S22 theme choice, support placeholders, emergency-journey test |
 
 ---
 
@@ -75,11 +80,11 @@ A new offer opens P07 straight from the push notification, with a **loud, distin
 
 ## 3. Screen inventory
 
-**Release:** A = MVP-A (discovery), B = MVP-B (assistance). **Fidelity in part 2:** ★ = full visual mockup, ○ = simple layout reference.
+**Release:** A = MVP-A (discovery), B = MVP-B (assistance). **Mockup:** ★ = full clickable mockup (§10), ○ = built in M8 from the design system and this table.
 
 ### 3.1 Shared, visitor and customer
 
-| ID | Screen | Must show / do | API | Requirements | Rel. | Part 2 |
+| ID | Screen | Must show / do | API | Requirements | Rel. | Mockup |
 |---|---|---|---|---|---|---|
 | S01 | Splash | Logo while restoring the session | `/auth/refresh` | FR-AUTH-04 | A | ○ |
 | S02 | Onboarding | 1–3 short cards: what the app does, location use explained, choose "I need help" or "I'm a provider" | — | NFR-PRIV-01 | A | ○ |
@@ -102,11 +107,11 @@ A new offer opens P07 straight from the push notification, with a **loud, distin
 | S19 | Review | 1–5 stars, optional comment | `POST /reviews` | FR-REV-01 | B | ○ |
 | S20 | Request history | List with status chips; open → S17 (read-only) | `/assistance-requests/my` | FR-ASSIST-15 | B | ○ |
 | S21 | Alerts (notifications) | List, unread state, tap → deep link | `/notifications` | FR-NOTIF-02 | B | ○ |
-| S22 | Profile & settings | Edit profile, change password, language, support contact, privacy policy, log out, **Delete account** | `/users/me`, `/users/me/password` | FR-USER-01…03 | A (delete: B) | ○ |
+| S22 | Profile & settings | Edit profile, change password, language, **Appearance: Light (default) / Dark / System** (FR-USER-05), support contact (hidden until real numbers exist, UI-5), privacy policy, log out, **Delete account** | `/users/me`, `/users/me/password` | FR-USER-01…03 | A (delete: B) | ○ |
 
 ### 3.2 Provider
 
-| ID | Screen | Must show / do | API | Requirements | Rel. | Part 2 |
+| ID | Screen | Must show / do | API | Requirements | Rel. | Mockup |
 |---|---|---|---|---|---|---|
 | P01 | Business details | Name, type, phone, address, **map pin**, **service radius slider** (shows the circle on the map), roadside yes/no | `POST/PUT /providers…` | FR-PROV-01 | A | ★ |
 | P02 | Services & vehicles | Service checklist; category × fuel grid with "all fuel types" | `PUT …/services`, `…/vehicle-compatibility` | FR-PROV-02, 03 | A | ○ |
@@ -121,7 +126,7 @@ A new offer opens P07 straight from the push notification, with a **loud, distin
 
 ### 3.3 Admin website (server-rendered, desktop browser)
 
-| ID | Page | Purpose | Requirements | Rel. | Part 2 |
+| ID | Page | Purpose | Requirements | Rel. | Mockup |
 |---|---|---|---|---|---|
 | A01 | Admin login | Email and password, lockout message | FR-ADMIN-01, arch §5.9 | A | ○ |
 | A02 | Dashboard | Counts, open interventions, reconciliation status | FR-ADMIN-07 | B | ○ |
@@ -134,8 +139,9 @@ A new offer opens P07 straight from the push notification, with a **loud, distin
 | A09 | Reviews | Hide or unhide with a reason | FR-REV-03 | B | ○ |
 | A10 | Catalogue | Services, problems, brands, models | FR-ADMIN-05 | A | ○ |
 | A11 | Audit log | Search admin actions | FR-ADMIN-06 | A | ○ |
+| A12 | **Emergency & support contacts** | Per country: emergency numbers (name, number, description, source, last verified, active) and support phone/WhatsApp/email; validation; can't empty the list; audited | FR-ADMIN-10, UI-5, UI-7 | A | ★ |
 
-**Totals:** 22 customer/shared screens, 10 provider screens, 11 admin pages. **18 full mockups (★)** cover every high-risk or stressful moment; the rest get simple layout references.
+**Totals:** 22 customer/shared screens, 10 provider screens, 12 admin pages. **18 full mockups (★)** cover every high-risk or stressful moment; the rest get simple layout references.
 
 ---
 
@@ -170,7 +176,7 @@ Each ★ mockup will show these states, and each ○ screen will be built with t
 
 ---
 
-## 6. Emergency numbers (verified 2026-12-09, to re-check before launch)
+## 6. Emergency numbers (server-managed, UI-7 approved; **verify before launch**)
 
 | Service | Number | Source |
 |---|---|---|
@@ -178,7 +184,7 @@ Each ★ mockup will show these states, and each ○ screen will be built with t
 | Ambulance (Suwa Seriya, free) | **1990** | Ministry of Health service, telecom numbering list |
 | Fire and rescue | **110** | Sri Lanka Police public notice, December 2025 |
 
-Sources disagree in places (some list 110 as ambulance and fire, others older numbers). So the numbers are **configuration, not code**: a per-country list served by the backend, editable in the admin website, so they can be corrected without an app update and are ready for other countries. **Final check before launch (M12).**
+Sources disagree in places (some list 110 as ambulance and fire, others older numbers). **Approved (UI-7):** the numbers are configuration, not code: table `emergency_contacts` (database v1.2), public `GET /api/v1/emergency-contacts?country=LK` with ETag (API v1.2), edited only by admins in A12 and audited. The list can never be empty and invalid numbers are refused. The app ships a bundled list and caches the latest one, so the numbers work with no internet (NFR-REL-04). Ready for more countries. Until a number is checked against official Sri Lankan sources (Police, Ministry of Health, Fire Service) its "last verified" date stays empty and A12 shows "Not yet verified for launch". **Final check: M12.**
 
 ---
 
@@ -192,7 +198,9 @@ Sources disagree in places (some list 110 as ambulance and fire, others older nu
 
 ---
 
-## 8. Decisions needed before part 2 (visual design)
+## 8. Decisions UI-1…UI-7 (approved 2026-12-09)
+
+The proposals as written for review, kept for the record. **What was approved** is in the table right after them.
 
 | # | Question | Options | My recommendation |
 |---|---|---|---|
@@ -203,3 +211,58 @@ Sources disagree in places (some list 110 as ambulance and fire, others older nu
 | **UI-5** | **Support contact** shown on interventions and in Profile | Phone / WhatsApp / email (one or more) | Phone + WhatsApp (common in Sri Lanka). **You provide the actual number** before launch |
 | **UI-6** | **App name and logo** | Keep "AutoRescue" and design a simple logo / you provide one | Keep the name; a simple original logo in part 2. Check name availability on Google Play and for trademarks in M12 |
 | **UI-7** | **Where the emergency numbers live** (§6) | (a) A tiny `emergency_contacts` table (country, service, number, order) + public endpoint `GET /emergency-contacts?country=LK`, editable by admins · (b) bundled in the app (needs an app update to change) | **(a)**: one small table and one public endpoint; the app caches the last list for offline use. If approved: database v1.2, API v1.2, SRS FR-ASSIST-16 clarified |
+
+### 8.1 What was approved and how it was applied
+
+| # | Approved | Applied in |
+|---|---|---|
+| UI-1 | Deep blue primary + safety-orange highlights; clean, modern, uncluttered, accessible | Design system colours; orange only for emergency actions |
+| UI-2 | Clickable mockups + complete design-system document; all design files saved in `docs/06-ui/` | §9, §10; folders `design-system/`, `mockups/` |
+| UI-3 | Safety screen kept separate (6 taps); short instructions, clear Continue, emergency contacts easy to reach | S12: 4 short steps, "I'm safe, continue", numbers on the same screen; emergency icon in every flow top bar |
+| UI-4 | Light (default) and dark, user choice, contrast verified, extra care for emergency buttons and warnings in dark | Token pairs checked WCAG AA in both themes; dark orange uses dark text; S22 Appearance setting |
+| UI-5 | Phone + WhatsApp support, configurable, **no invented numbers** | `support_contacts` (empty until you provide them); A12 empty state; app hides support details while empty; mockups show "[added before launch]" |
+| UI-6 | Keep "AutoRescue"; simple professional logo for icon, splash, login, website/admin, promo | §11 logo set |
+| UI-7 | Server-managed emergency numbers; admin-only, audited, public API, offline cache, never empty/invalid, verify before launch, multi-country | Database v1.2, API v1.2, SRS v1.0.5 (FR-ADMIN-10, NFR-REL-04), architecture v1.4, A12 |
+
+---
+
+## 9. Design system
+
+**Live:** "AutoRescue Design System" artifact (https://claude.ai/artifact/4J7cLVPVsbnrMVAS6a1frE). **Copy:** `docs/06-ui/design-system/`.
+
+| File | What |
+|---|---|
+| `README.md` | Brand book: principles, colour (light/dark with contrast ratios), typography, spacing and responsive rules, components, icons and illustrations, logo rules, voice, emergency/support content, accessibility |
+| `tokens.json` | All tokens: 23 colours × 2 themes, 9 text styles (Noto Sans + Sinhala + Tamil), spacing, radius, shadow, sizes. M8 turns this into the Flutter `ThemeData` (light + dark) |
+| `components/<Name>/README.md`, `preview.html` | Button, EmergencyButton, ProviderCard, TextField, StatusChip, Banner, Countdown, BottomNav |
+| `components/bundle.css` | The component styles (token-based) used by the previews and, later, the admin website |
+| `assets/` | Logos and illustrations (SVG) |
+
+## 10. Mockups
+
+**Live and clickable:** "AutoRescue App Mockups (M1)" (https://claude.ai/artifact/2g62vWvxsqDA2Zd3KQw76A). Start on the **Overview** page; press **Play** to click through. Each phone screen has **Tweaks**: Theme (light/dark) and, where useful, State / Connection / GPS. **Copy:** `docs/06-ui/mockups/` (`*.dc.html` sources + `canvas.json`; export PNG/PDF from the canvas with the Export button on each artboard).
+
+| Page | Screens |
+|---|---|
+| Customer: discovery | S03, S04, S05 (list/map/loading/empty), S06 |
+| Customer: emergency flow | S12 (online/offline/first run), S13, S14 (accurate/weak/denied/offline), S15 (online/offline), S16 (ready/sending/offline/refused), S17 (pending with live countdown/accepted/support/replacement/offline/expired), S18 (expired/rejected) |
+| Provider | P01 (live radius slider), P06 (availability switch, offer, at capacity), P07 (live countdown, reject reasons, no longer available, at capacity), P08 (step-by-step status) |
+| Admin website | A06 Needs support, A04 Provider review, A12 Emergency & support contacts |
+| Dark theme and offline | S03 dark, S12 dark offline, S12 light first-run offline, S17 dark support, P07 dark |
+
+Sample names and figures are invented for the mockups. Support numbers are placeholders (UI-5); "last verified" dates show `[DATE]` until checked (UI-7).
+
+## 11. Logo (UI-6)
+
+A road vanishing to the horizon with an orange location pin above it, on a deep-blue rounded tile: "help, on your road". Original design made for AutoRescue in M1; a trademark and Google Play name check is planned for M12.
+
+| File (`design-system/assets/`) | Use |
+|---|---|
+| `Logos/autorescue-mark.svg` | App icon, splash, favicon, social avatar |
+| `Logos/autorescue-horizontal.svg` | Login/registration header, website, admin header, promo |
+| `Logos/autorescue-app-icon-foreground.svg` | Android adaptive icon foreground (background layer #123C8C) |
+| `brand/png/` | Ready-made PNGs: launcher icons 48–192 px, Play Store icon 512 px, horizontal logo |
+
+## 12. Emergency journey test
+
+See `emergency-journey-test.md`: 22 scenarios under good, weak and no internet; 6 taps confirmed; 3 gaps found and fixed in the mockups.

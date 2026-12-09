@@ -29,6 +29,9 @@ New ideas go here instead of into the MVP. Review this list after MVP-B ships.
 - Database- or Redis-backed rate limiter when a second server is added (architecture §5.8)
 
 ## Product
+- Live map tracking of the provider and arrival-time estimates (left out of the MVP on purpose: no ETAs, principle P4)
+- SMS fallback for request updates when the customer has no mobile data (from the emergency-journey test)
+- Extra countries: emergency numbers are already per country (UI-7)
 - Sinhala and Tamil translations (strings already go through Flutter localization)
 - AI breakdown classification
 - Service reminders, maintenance history

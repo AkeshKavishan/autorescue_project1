@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | `docs/03-database.md` (+ `docs/03-database-schema-draft.sql`) |
-| **Version** | **1.1, approved** 2026-12-09 (DB-A…DB-G; SM-1 additions) |
+| **Version** | **1.2, approved** 2026-12-09 (DB-A…DB-G; SM-1; UI-5/UI-7) |
 | **Date** | 2026-12-09 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · architecture v1.0 |
 | **Validated** | The full schema was created on PostgreSQL 16 + PostGIS 3.4 with Colombo sample data, and **47 tests passed**, including real two-session races on provider capacity and on suspension versus acceptance (§9). The target is PostgreSQL 17 + PostGIS 3.5, and every feature used exists in both |
@@ -11,6 +11,7 @@
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.2 | 2026-12-09 | UI-5/UI-7: `emergency_contacts` (seeded for Sri Lanka) and `support_contacts` (empty until the owner provides details), with validation and a never-empty rule (§5.7); 9 more checks |
 | 1.1 | 2026-12-09 | SM-1: three admin/support close reasons, replacement-request link, support-intervention flag, capacity trigger refuses non-APPROVED providers (§5.6); 10 more tests (§9) |
 | 1.0 | 2026-12-09 | DB-A provider capacity (§5.4) · DB-D derived statistics with triggers and reconciliation (§5.5) · DB-E/DB-G data classification, retention and anonymisation (§8) · re-validated: 37 tests (§9) |
 | 0.1 | 2026-12-09 | First draft |
@@ -430,6 +431,8 @@ erDiagram
 | 22 | `notifications` | notification | 🔵 | In-app inbox | Cascade; 90-day retention |
 | 23 | `outbox_messages` | notification | 🔵 | Reliable push and email delivery | Purged after sending |
 | 24 | `admin_audit_log` | admin | 🟢 | Admin actions | Protected. Deleted after retention (3 years, provisional) |
+| 25 | `emergency_contacts` | catalog | 🟢 | Per-country emergency numbers (UI-7) | Deactivate; never all |
+| 26 | `support_contacts` | catalog | 🟢 | AutoRescue support phone, WhatsApp, email (UI-5) | Deactivate |
 
 **⚪ Future tables** (designed for, not created now): `service_areas` (polygon areas), `review_reports`, `complaints`, `payments`, `provider_staff`, `terms_acceptances` (full acceptance history; MVP stores the latest version on `users`), `rate_limit_buckets` (only if a second server is added, architecture §5.8), translation tables for Sinhala and Tamil catalogue names.
 
@@ -541,6 +544,17 @@ Tested by deliberately corrupting a counter: detected and corrected (§9, tests 
 | Index on open interventions | The admin website's "Needs support" queue |
 
 The full rules (what happens in each state) are in `docs/04-request-state-machine.md` §3.2.
+
+### 5.7 Emergency numbers and support contacts (UI-5, UI-7)
+
+| Table | Columns | Rules |
+|---|---|---|
+| `emergency_contacts` | country, service code, name, phone (digits only, 3–15), description, **source**, **last-verified date**, order, active, who/when updated | One row per service per country. **A country that has emergency numbers can never be left with none:** a deferred trigger checks at commit, so an admin can still replace the whole list in one transaction. Admin edits are audited (`admin_audit_log`) |
+| `support_contacts` | country, channel (`PHONE`/`WHATSAPP`/`EMAIL`), value, label, order, active | Phone and WhatsApp in international format (`+94…`), email checked. **Seeded empty**: the real details come from the owner before launch |
+
+Seed data (Sri Lanka, verified 2026-12-09 from public sources, **re-verified against official sources before launch**): Police **119**, Ambulance (Suwa Seriya) **1990**, Fire and rescue **110**.
+
+**Tested:** invalid number refused · missing source refused · duplicate service refused · deleting or deactivating all numbers refused at commit · replacing the list in one transaction allowed · support WhatsApp not in international format refused · valid international number accepted.
 
 ---
 
