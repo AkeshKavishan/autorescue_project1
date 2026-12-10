@@ -3,13 +3,14 @@
 | | |
 |---|---|
 | **Document** | `docs/02-architecture.md` |
-| **Version** | **1.4, approved** 2026-12-09 |
-| **Date** | 2026-12-09 |
+| **Version** | **1.5** (1.0 approved 2026-12-09; 1.5: M2-BE-06 documentation corrections, owner-approved 2026-12-10) |
+| **Date** | 2026-12-10 |
 | **Consistent with** | SRS v1.0.1 · use cases v1.0 · activity diagrams v1.0 · sequence diagrams v1.0 · plan v0.4 (decisions D1–D9) |
 
 ### Change log
 | Version | Date | Change |
 |---|---|---|
+| 1.5 | 2026-12-10 | M2-BE-06: §5.6 lists every outbox setting as implemented (`interval`, `max-attempts`, `batch-size`, `dispatcher.enabled`); §8 describes `outbox_messages` exactly as Flyway V1 and `docs/03-database.md` §3.4 define it. No design change |
 | 1.4 | 2026-12-09 | UI-5/UI-7: `catalog` module owns server-managed emergency and support contacts (public, cached endpoints; admin-managed with audit); the app bundles and caches emergency numbers for offline use |
 | 1.3 | 2026-12-09 | SM-1: `admin` module orchestrates suspensions (one transaction, using `assistance` services) and the support-intervention queue; capacity trigger refuses non-approved providers (§5.2) |
 | 1.2 | 2026-12-09 | §5.9: the device changing its password stays logged in; security notification (API-7, FR-AUTH-12) |
@@ -295,7 +296,10 @@ All jobs lock their rows with `FOR UPDATE SKIP LOCKED` and process small batches
 | `autorescue.security.refresh-token-ttl` | `P30D` | Rotates on every use |
 | `autorescue.security.token-version-cache` | `PT30S` | How fast revocation bites |
 | `autorescue.auth.password-reset-ttl` | `PT30M` | FR-AUTH-08 |
-| `autorescue.outbox.interval` / `max-attempts` | `PT5S` / `8` | SD-09 |
+| `autorescue.outbox.interval` | `PT5S` | Pause between two outbox dispatcher runs (SD-09) |
+| `autorescue.outbox.max-attempts` | `8` | Sending attempts before a message becomes `FAILED`; the first try is attempt 1, then waits of 30 s, 2 min, 10 min, 30 min, 1 h, 2 h, 4 h (§5.3, SD-09) |
+| `autorescue.outbox.batch-size` | `50` | Most messages one dispatcher run handles (SD-09) |
+| `autorescue.outbox.dispatcher.enabled` | `true` | Runs the dispatcher as a background job; switched off only in tests that call it directly |
 | `AUTORESCUE_JWT_SECRET`, `DB_PASSWORD`, `FCM_CREDENTIALS`, `MAIL_API_KEY` | **no default** | Secrets: environment only. The app refuses to start in `prod` without them |
 
 Profiles: `dev` (local Docker database), `test` (Testcontainers), `prod`.
@@ -418,7 +422,7 @@ To be designed in detail in **M1 step 6 (database)**:
 | `users.terms_version`, `users.terms_accepted_at`, `users.age_confirmed` | FR-AUTH-10 |
 | `refresh_tokens.family_id`, `used_at`, `revoked_at` | Rotation and reuse detection |
 | New table `password_reset_tokens` | FR-AUTH-08 |
-| New table `outbox_messages` (id, type, recipient, payload JSON, status, attempts, next_attempt_at, last_error, created_at, sent_at) | ADR-07 |
+| New table `outbox_messages` (id, channel `PUSH`/`EMAIL`, type, recipient_user_id → users (the receiving user; the message is deleted with the user; nullable in the schema, always set by `OutboxService`), notification_id → notifications (optional), payload JSONB, status `PENDING`/`SENT`/`FAILED`/`EXPIRED`, attempts, next_attempt_at, expires_at (do not send after), last_error, created_at, sent_at). Exact definition: Flyway V1 and `docs/03-database.md` §3.4 | ADR-07 |
 | `assistance_requests.version`, partial unique indexes, `UNIQUE(customer_id, idempotency_key)` | ADR-06 (already in plan v0.4) |
 
 ---
